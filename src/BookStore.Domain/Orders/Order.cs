@@ -165,7 +165,7 @@ public sealed class Order : AggregateRoot<int>
             throw new InvalidOperationException(
                 $"Book {bookId} is already on this order; adjust quantity instead of adding a duplicate line.");
 
-        _lines.Add(OrderLine.Create(bookId, bookTitleSnapshot, quantity, unitPrice));
+        _lines.Add(OrderLine.Create(bookId, bookTitleSnapshot, quantity, Own(unitPrice)));
         RecalculateSubtotal();
     }
 
@@ -174,7 +174,7 @@ public sealed class Order : AggregateRoot<int>
         if (Status != OrderStatus.PendingPayment)
             throw new InvalidOrderStateTransitionException(Id, Status, "change shipping cost on");
 
-        ShippingCost = shippingCost;
+        ShippingCost = Own(shippingCost);
         RecalculateTotal();
     }
 
@@ -190,7 +190,7 @@ public sealed class Order : AggregateRoot<int>
             throw new ArgumentOutOfRangeException(nameof(couponDiscount), "Discounts can't exceed the subtotal.");
 
         AppliedCouponCode = couponCode.Trim().ToUpperInvariant();
-        DiscountAmount = total;
+        DiscountAmount = Own(total);
         RecalculateTotal();
     }
 
@@ -343,7 +343,7 @@ public sealed class Order : AggregateRoot<int>
 
         ShippingMethodCode = code.Trim().ToLowerInvariant();
         ShippingMethodName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
-        ShippingCost = cost;
+        ShippingCost = Own(cost);
         RecalculateTotal();
     }
 
@@ -357,7 +357,7 @@ public sealed class Order : AggregateRoot<int>
             throw new ArgumentException($"Gift message can be at most {MaxGiftMessageLength} characters.", nameof(message));
 
         GiftWrap = true;
-        GiftWrapFee = fee;
+        GiftWrapFee = Own(fee);
         GiftMessage = trimmed;
         RecalculateTotal();
     }
@@ -373,8 +373,14 @@ public sealed class Order : AggregateRoot<int>
             throw new ArgumentOutOfRangeException(nameof(amount), "The path discount must be between zero and the subtotal.");
 
         AppliedReadingPathId = readingPathId;
-        PathDiscountAmount = amount;
-        DiscountAmount = amount;
+        PathDiscountAmount = Own(amount);
+        DiscountAmount = Own(amount);
         RecalculateTotal();
     }
+
+    /// EF Core tracks owned values (Money) by INSTANCE: one object can't sit in
+    /// two owned navigations (PathDiscountAmount and DiscountAmount), or in this
+    /// order and another entity (a ShippingZone's FlatRate, a Book's Price).
+    /// Every Money the order keeps is therefore its own copy.
+    private static Money Own(Money value) => Money.From(value.Amount, value.Currency);
 }

@@ -31,14 +31,15 @@ export default defineConfig(({ mode }) => {
     '/api': toApi,
     '/uploads': toApi,
   };
+  
 
   return {
     plugins: [react()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
-    server: { port: 3000, strictPort: true, proxy },
-    preview: { port: 3000, strictPort: true, proxy },
+ server: { port: 3000, strictPort: true, allowedHosts: true, proxy },
+preview: { port: 3000, strictPort: true, allowedHosts: true, proxy },
     build: { target: 'es2022', sourcemap: true },
     test: {
       environment: 'node',

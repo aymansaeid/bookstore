@@ -16,6 +16,7 @@ using Serilog;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using BookStore.Domain.Common;
+using Microsoft.AspNetCore.HttpOverrides;
 
 // Bootstrap logger: captures failures that happen before configuration is
 // even loaded (bad appsettings, failed options validation).
@@ -70,6 +71,17 @@ try
         "Loyalty tiers must satisfy 0 < Silver < Gold.")
     .ValidateOnStart();
 
+    // Behind Cloudflare Tunnel → Vite proxy → API, all on this machine.
+    // Cloudflare puts the visitor's real IP in CF-Connecting-IP (and overwrites
+    // any value a client sends), so rate limits and logs see real visitors
+    // instead of 127.0.0.1. Trusted only from loopback (the default), i.e. from
+    // the local Vite proxy.
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+        options.ForwardedForHeaderName = "CF-Connecting-IP";
+    });
+
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -94,6 +106,9 @@ try
     });
 
     var app = builder.Build();
+
+    // First in the pipeline: logging and rate limiting must see the real IP.
+    app.UseForwardedHeaders();
 
     await app.Services.SeedInitialAdminAsync();
 
