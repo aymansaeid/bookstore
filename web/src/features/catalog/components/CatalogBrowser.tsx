@@ -104,6 +104,8 @@ function chipsFor(
       patch: { installments: undefined },
     });
   }
+  if (filters.onSale === true)
+    chips.push({ key: 'sale', label: t('browser.onSale'), patch: { onSale: undefined } });
   if (filters.badge)
     chips.push({ key: 'badge', label: badgeLabel(filters.badge), patch: { badge: undefined } });
   return chips;

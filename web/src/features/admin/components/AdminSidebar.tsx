@@ -29,7 +29,7 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav className={styles.nav} aria-label="قائمة الإدارة">
       <div className={styles.logoWrap}>
-        <Logo className={styles.logo} />
+        <Logo className={styles.logo} tone="dark" />
       </div>
       {ADMIN_NAV.map((group) => (
         <div key={group.title} className={styles.group}>

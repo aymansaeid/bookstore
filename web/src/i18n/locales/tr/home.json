@@ -96,5 +96,62 @@
     "order": "Seti sipariş edin",
     "out": "Şu anda mevcut değil",
     "details": "Set ayrıntıları"
+  },
+  "offers": {
+    "label": "Kampanyalar",
+    "roledescription": "kayan vitrin",
+    "slide": "slayt",
+    "choose": "Kampanya seçin",
+    "position": "{{n}} / {{total}}",
+    "previous": "Önceki kampanya",
+    "next": "Sonraki kampanya",
+    "pause": "Otomatik geçişi durdur",
+    "play": "Otomatik geçişi başlat",
+    "deals": {
+      "tab": "Kampanyalar",
+      "kicker": "Gerçek indirimler",
+      "title": "Temel eserlerde kazançlı fırsatlar",
+      "text": "{{books}} her zamankinden uygun fiyata, stoklarla sınırlı.",
+      "stamp": "En çok {{percent}}",
+      "cta": "Tüm kampanyalar"
+    },
+    "sets": {
+      "tab": "Külliyatlar",
+      "kicker": "Tam takım külliyatlar",
+      "text": "{{volumes}} tam takım baskı, özenle paketlenmiş tek koli.",
+      "textPlain": "Tam takım külliyatlar, özenle paketlenir.",
+      "stamp": "{{amount}} kazanç",
+      "cta": "Takımı sipariş edin"
+    },
+    "path": {
+      "tab": "Yol paketi",
+      "kicker": "Okuma yolu paketi",
+      "mostChosen": "En çok seçilen yol",
+      "text": "{{books}}, kolaydan derine sıralı. Yolun tamamını alınca {{amount}} kazanırsınız.",
+      "stamp": "{{percent}} indirim",
+      "cta": "Yolu inceleyin"
+    },
+    "fresh": {
+      "tab": "Yeni gelenler",
+      "kicker": "Yeni",
+      "title": "Raflara yeni ulaştı",
+      "text": "Mağazaya en son gelen tahkikli baskılar, tükenmeden.",
+      "cta": "Yenilere göz atın"
+    },
+    "deluxe": {
+      "tab": "Lüks hediyeler",
+      "kicker": "Lüks baskılar",
+      "title": "Ömür boyu kütüphanede kalacak bir hediye",
+      "text": "Sevdikleriniz için özel ciltli baskılar, gönderimden önce özenle paketlenir.",
+      "cta": "Lüks baskılar"
+    },
+    "shipping": {
+      "tab": "Ücretsiz kargo",
+      "kicker": "Türkiye içi",
+      "title": "{{amount}} üzeri kargo bizden",
+      "text": "Sepetinize bir kitap daha ekleyin, kargo bizden.",
+      "cta": "Çok satanlar",
+      "road": "Ücretsiz kargo sınırı"
+    }
   }
 }

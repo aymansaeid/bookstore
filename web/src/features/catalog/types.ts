@@ -98,6 +98,8 @@ export interface CatalogSearchParams {
   maxVolumes?: number;
   inStock?: boolean;
   installments?: boolean;
+  /** Only books with a lower price than their compare-at price. */
+  onSale?: boolean;
   badge?: BookBadge;
   sort?: CatalogSort;
   page?: number;

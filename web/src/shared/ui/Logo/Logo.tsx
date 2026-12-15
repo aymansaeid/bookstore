@@ -1,6 +1,5 @@
-import logo1x from '@/assets/brand/logo-1x.webp';
-import logo2x from '@/assets/brand/logo-2x.webp';
-import logo3x from '@/assets/brand/logo-3x.webp';
+import logoDark from '@/assets/brand/kitap-efendi-logo-dark.svg';
+import logoLight from '@/assets/brand/kitap-efendi-logo.svg';
 import { i18n } from '@/i18n';
 import { cx } from '@/shared/lib/cx';
 
@@ -11,16 +10,20 @@ interface LogoProps {
   alt?: string;
   /** Header logo is above the fold: load it first (spec §8.4 LCP). */
   priority?: boolean;
+  /** 'dark' for dark backgrounds (footer, admin sidebar): light-grey book and moustache. */
+  tone?: 'light' | 'dark';
 }
 
-/** Full wordmark (spec §2). Height comes from className; width follows the 1440×681 ratio. */
-export function Logo({ className, alt, priority = false }: LogoProps) {
+/**
+ * Full wordmark (spec §2) as a vector: sharp at any size and transparent, so it
+ * needs no white box. Height comes from className; width follows the 740×270 ratio.
+ */
+export function Logo({ className, alt, priority = false, tone = 'light' }: LogoProps) {
   return (
     <img
       className={cx(styles.logo, className)}
-      src={logo1x}
-      srcSet={`${logo1x} 1x, ${logo2x} 2x, ${logo3x} 3x`}
-      width={131}
+      src={tone === 'dark' ? logoDark : logoLight}
+      width={170}
       height={62}
       alt={alt ?? i18n.t('siteName')}
       decoding="async"

@@ -92,6 +92,7 @@ export function readFilters(search: URLSearchParams): CatalogSearchParams {
     maxVolumes: integer(search.get('maxVolumes')),
     inStock: search.get('inStock') === 'true' ? true : undefined,
     installments: search.get('installments') === 'true' ? true : undefined,
+    onSale: search.get('onSale') === 'true' ? true : undefined,
     badge: oneOf(BADGES, search.get('badge')),
     sort: oneOf(SORTS, search.get('sort')),
     page: page !== undefined && page > 1 ? page : undefined,
@@ -109,6 +110,7 @@ const URL_KEYS = [
   'maxVolumes',
   'inStock',
   'installments',
+  'onSale',
   'badge',
   'sort',
   'page',
@@ -141,6 +143,7 @@ export const CLEARED_FILTERS: Partial<CatalogSearchParams> = {
   maxVolumes: undefined,
   inStock: undefined,
   installments: undefined,
+  onSale: undefined,
   badge: undefined,
 };
 
@@ -159,6 +162,7 @@ export function activeFilterCount(filters: CatalogSearchParams, hide: HiddenFace
   if (filters.minVolumes !== undefined || filters.maxVolumes !== undefined) count += 1;
   if (filters.inStock === true) count += 1;
   if (filters.installments === true) count += 1;
+  if (filters.onSale === true) count += 1;
   if (filters.badge !== undefined) count += 1;
   return count;
 }

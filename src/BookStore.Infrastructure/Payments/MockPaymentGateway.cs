@@ -7,7 +7,6 @@ namespace BookStore.Infrastructure.Payments;
 
 public sealed class MockPaymentGateway(
     MockPaymentState state,
-    IOptions<StoreOptions> storeOptions,
     ILogger<MockPaymentGateway> logger) : IPaymentGateway
 {
     public Task<CheckoutSessionResult> CreateCheckoutSessionAsync(
@@ -33,8 +32,12 @@ public sealed class MockPaymentGateway(
                 request.Currency,
                 request.ExpiresAtUtc));
 
+        // Relative on purpose: the mock payment page is part of the storefront,
+        // so the browser stays on whatever address it opened the store from
+        // (localhost on the PC, the tunnel URL on a phone). The frontend
+        // resolves it against window.location.origin before redirecting.
         var checkoutUrl =
-            $"{storeOptions.Value.StorefrontBaseUrl}/dev/mock-checkout" +
+            "/dev/mock-checkout" +
             $"?session={Uri.EscapeDataString(session.SessionId)}&order={Uri.EscapeDataString(session.OrderNumber)}";
 
         logger.LogInformation(

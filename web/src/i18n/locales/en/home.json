@@ -97,5 +97,62 @@
     "order": "Order the set",
     "out": "Currently unavailable",
     "details": "Set details"
+  },
+  "offers": {
+    "label": "Shop offers",
+    "roledescription": "carousel",
+    "slide": "slide",
+    "choose": "Choose an offer",
+    "position": "{{n}} of {{total}}",
+    "previous": "Previous offer",
+    "next": "Next offer",
+    "pause": "Pause auto-rotation",
+    "play": "Start auto-rotation",
+    "deals": {
+      "tab": "Offers",
+      "kicker": "Real discounts",
+      "title": "Save on the great classics",
+      "text": "{{books}} below their usual price, while stocks last.",
+      "stamp": "Up to {{percent}}",
+      "cta": "All offers"
+    },
+    "sets": {
+      "tab": "Complete sets",
+      "kicker": "Complete sets",
+      "text": "The complete edition in {{volumes}}, delivered as one carefully packed set.",
+      "textPlain": "Complete sets, carefully packed.",
+      "stamp": "Save {{amount}}",
+      "cta": "Order the set"
+    },
+    "path": {
+      "tab": "Path bundle",
+      "kicker": "Reading path bundle",
+      "mostChosen": "Most chosen path",
+      "text": "{{books}} in order from first steps to depth. Save {{amount}} when you take the whole path.",
+      "stamp": "{{percent}} off",
+      "cta": "See the path"
+    },
+    "fresh": {
+      "tab": "New in",
+      "kicker": "New at the shop",
+      "title": "Just arrived on the shelves",
+      "text": "The latest critical editions to reach the shop, before they sell out.",
+      "cta": "Browse new arrivals"
+    },
+    "deluxe": {
+      "tab": "Deluxe gifts",
+      "kicker": "Deluxe editions",
+      "title": "A gift that stays on the shelf for life",
+      "text": "Finely bound editions for someone you love, carefully wrapped before shipping.",
+      "cta": "Deluxe editions"
+    },
+    "shipping": {
+      "tab": "Free shipping",
+      "kicker": "Within Türkiye",
+      "title": "Free shipping over {{amount}}",
+      "text": "Add one more book to your cart and the shipping is on us.",
+      "cta": "Bestsellers",
+      "road": "Free shipping from"
+    }
   }
 }

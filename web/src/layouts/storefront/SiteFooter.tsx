@@ -82,7 +82,7 @@ export function SiteFooter() {
           <div className={styles.grid}>
             <div className={styles.brand}>
               <span className={styles.logoCapsule}>
-                <Logo className={styles.logoImg} />
+                <Logo className={styles.logoImg} tone="dark" />
               </span>
               <p className={styles.about}>{t('about')}</p>
               {storeInfo.social.length > 0 && (

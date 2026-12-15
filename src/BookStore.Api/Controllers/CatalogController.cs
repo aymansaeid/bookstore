@@ -60,8 +60,9 @@ public sealed class CatalogController(ISender sender) : ControllerBase
         [FromQuery] bool installments = false,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 24,
-        [FromQuery] bool facets = false) =>
+        [FromQuery] bool facets = false,
+        [FromQuery] bool onSale = false) =>
         (await sender.Send(new SearchCatalogQuery(
             q, category, muhaqqiqs, levels, minPrice, maxPrice, minVolumes, maxVolumes,
-            inStock, installments, badge, sort, page, pageSize, facets), ct)).ToActionResult();
+            inStock, installments, badge, sort, page, pageSize, facets, onSale), ct)).ToActionResult();
 }

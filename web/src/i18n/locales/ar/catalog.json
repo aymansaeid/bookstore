@@ -27,7 +27,8 @@
     "showResults": "عرض النتائج",
     "volumes": "عدد المجلدات",
     "inStock": "متوفر الآن",
-    "installments": "متاح التقسيط"
+    "installments": "متاح التقسيط",
+    "onSale": "عروض"
   },
   "sort": {
     "Relevance": "الأقرب لبحثك",
@@ -58,7 +59,8 @@
     "availability": "التوفّر والدفع",
     "inStock": "متوفر الآن",
     "installments": "متاح التقسيط",
-    "deluxe": "طبعات فاخرة"
+    "deluxe": "طبعات فاخرة",
+    "onSale": "العروض والخصومات فقط"
   },
   "search": {
     "resultsFor": "نتائج البحث عن «{{q}}»",

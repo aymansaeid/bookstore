@@ -34,7 +34,11 @@ public sealed record CatalogSearchFilter(
     BookBadges? Badge,
     CatalogSort Sort,
     int Page,
-    int PageSize);
+    int PageSize)
+{
+    /// Only books whose compare-at price is above today's price (the offers).
+    public bool OnSaleOnly { get; init; }
+}
 
 public sealed record CatalogFacetCounts(
     IReadOnlyDictionary<int, int> Categories,

@@ -1,5 +1,6 @@
 import { EncyclopediaBanner } from '@/features/home/components/EncyclopediaBanner';
 import { HomeHero } from '@/features/home/components/HomeHero';
+import { OffersCarousel } from '@/features/home/components/OffersCarousel';
 import {
   CategoryTiles,
   EfendiTeaser,
@@ -18,6 +19,7 @@ export default function HomePage() {
       <DocumentTitle />
       <HomeHero />
       <PublisherStrip />
+      <OffersCarousel />
       <PicksSection />
       <PathsSection />
       <EncyclopediaBanner />

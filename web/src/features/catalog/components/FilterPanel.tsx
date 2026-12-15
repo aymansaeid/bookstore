@@ -305,6 +305,14 @@ export function FilterPanel({ filters, facets, onChange, hide = {} }: FilterPane
           {t('panel.installments')}
         </Checkbox>
         <Checkbox
+          checked={filters.onSale === true}
+          onChange={(event) => {
+            onChange({ onSale: event.target.checked ? true : undefined });
+          }}
+        >
+          {t('panel.onSale')}
+        </Checkbox>
+        <Checkbox
           checked={filters.badge === 'Deluxe'}
           onChange={(event) => {
             onChange({ badge: event.target.checked ? 'Deluxe' : undefined });

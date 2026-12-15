@@ -109,6 +109,9 @@ public sealed class CatalogSearch(BookStoreDbContext dbContext, TimeProvider tim
         if (f.InstallmentsOnly)
             query = query.Where(b => b.InstallmentsAllowed);
 
+        if (f.OnSaleOnly)
+            query = query.Where(b => b.CompareAtPrice != null && b.CompareAtPrice > b.Price.Amount);
+
         if (f.Badge is { } badge)
             query = query.Where(b => (b.Badges & badge) == badge);
 

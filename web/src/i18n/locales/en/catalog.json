@@ -27,7 +27,8 @@
     "showResults": "Show results",
     "volumes": "Number of volumes",
     "inStock": "In stock",
-    "installments": "Instalments available"
+    "installments": "Instalments available",
+    "onSale": "Offers"
   },
   "sort": {
     "Relevance": "Best match",
@@ -58,7 +59,8 @@
     "availability": "Availability and payment",
     "inStock": "In stock",
     "installments": "Instalments available",
-    "deluxe": "Deluxe editions"
+    "deluxe": "Deluxe editions",
+    "onSale": "Offers and discounts only"
   },
   "search": {
     "resultsFor": "Results for \"{{q}}\"",

@@ -122,9 +122,6 @@
 .logoCapsule {
   display: inline-block;
   margin-block-end: 18px;
-  padding: 10px 18px;
-  border-radius: 16px;
-  background: var(--paper);
 }
 
 .logoImg {

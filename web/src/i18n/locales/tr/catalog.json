@@ -27,7 +27,8 @@
     "showResults": "Sonuçları göster",
     "volumes": "Cilt sayısı",
     "inStock": "Stokta var",
-    "installments": "Taksit imkânı"
+    "installments": "Taksit imkânı",
+    "onSale": "Kampanyalı"
   },
   "sort": {
     "Relevance": "En uygun",
@@ -58,7 +59,8 @@
     "availability": "Stok ve ödeme",
     "inStock": "Stokta var",
     "installments": "Taksit imkânı",
-    "deluxe": "Lüks baskılar"
+    "deluxe": "Lüks baskılar",
+    "onSale": "Yalnızca kampanyalı ürünler"
   },
   "search": {
     "resultsFor": "«{{q}}» için sonuçlar",

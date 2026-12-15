@@ -48,7 +48,8 @@ public sealed record SearchCatalogQuery(
     CatalogSort? Sort,
     int Page = 1,
     int PageSize = 24,
-    bool IncludeFacets = false) : IQuery<CatalogSearchResultDto>;
+    bool IncludeFacets = false,
+    bool OnSaleOnly = false) : IQuery<CatalogSearchResultDto>;
 
 public sealed class SearchCatalogQueryValidator : AbstractValidator<SearchCatalogQuery>
 {
@@ -139,7 +140,10 @@ public sealed class SearchCatalogQueryHandler(
             query.Levels is { Count: > 0 } levels ? levels : null,
             query.MinPrice, query.MaxPrice, query.MinVolumes, query.MaxVolumes,
             query.InStockOnly, query.InstallmentsOnly, query.Badge,
-            sort, query.Page, query.PageSize);
+            sort, query.Page, query.PageSize)
+        {
+            OnSaleOnly = query.OnSaleOnly,
+        };
 
         var (books, totalCount) = await catalogSearch.SearchAsync(filter, ct);
 

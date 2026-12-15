@@ -1,7 +1,6 @@
-/* §2: multiply hides the logo's white background on light surfaces. */
+/* §2: the logo is a transparent SVG, so it sits on any background as is. */
 .logo {
   display: block;
   inline-size: auto;
   block-size: 62px;
-  mix-blend-mode: multiply;
 }
