@@ -27,6 +27,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace BookStore.Infrastructure;
 
@@ -128,6 +129,18 @@ public static class DependencyInjection
         "Payments:CurrentTermsVersion is required.")
     .ValidateOnStart();
 
+        services.AddOptions<PaymentMethodOptions>()
+            .Bind(configuration.GetSection(PaymentMethodOptions.SectionName))
+            .Validate(o => o.CardEnabled || o.BankTransferEnabled || o.CashOnDeliveryEnabled,
+                "PaymentMethods: switch on at least one payment method.")
+            .Validate(o => o.TransferHoldHours is >= 1 and <= 168,
+                "PaymentMethods:TransferHoldHours must be between 1 and 168.")
+            .Validate(o => !o.BankTransferEnabled || !string.IsNullOrWhiteSpace(o.BankAccount.Iban),
+                "PaymentMethods:BankAccount:Iban is required while bank transfer is on.")
+            .Validate(o => string.IsNullOrWhiteSpace(o.WhatsAppNumber) || Regex.IsMatch(o.WhatsAppNumber.Trim(), @"^\d{10,15}$"),
+                "PaymentMethods:WhatsAppNumber: digits only, with the country code (905551234567).")
+            .ValidateOnStart();
+
         services.AddScoped<IProcessedPaymentEventStore, ProcessedPaymentEventStore>();
 
         var paymentProvider = configuration.GetSection(PaymentOptions.SectionName)
@@ -144,7 +157,16 @@ public static class DependencyInjection
                 // Fail loudly rather than silently falling back to the mock.
                 throw new InvalidOperationException(
                     "The Stripe payment provider isn't implemented yet. Use 'Mock' in Development.");
+
+            case PaymentProvider.None:
+                services.AddScoped<IPaymentGateway, DisabledPaymentGateway>();
+                break;
         }
+
+        var cardEnabled = configuration.GetSection(PaymentMethodOptions.SectionName)
+            .GetValue<bool>(nameof(PaymentMethodOptions.CardEnabled));
+        if (paymentProvider == PaymentProvider.None && cardEnabled)
+            throw new InvalidOperationException("PaymentMethods:CardEnabled is true but Payments:Provider is None.");
 
         services.Configure<CheckoutSweepOptions>(configuration.GetSection(CheckoutSweepOptions.SectionName));
         services.AddSingleton<CheckoutSweepRunner>();
@@ -188,6 +210,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminCustomerQueries, AdminCustomerQueries>();
 
         services.AddScoped<IAdminInsightQueries, AdminInsightQueries>();
+
 
         return services;
     }

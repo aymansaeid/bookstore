@@ -1,4 +1,6 @@
 ﻿using BookStore.Application.Abstractions.Messaging;
+using BookStore.Application.Payments;
+using BookStore.Domain.Orders;
 
 namespace BookStore.Application.Orders.Checkout;
 
@@ -30,6 +32,14 @@ public sealed record CheckoutCartCommand(
     bool GiftWrap = false,
     string? GiftMessage = null,
           string? Language = null,
-    int? ReadingPathId = null) : ICommand<CheckoutCartResponse>;
+    int? ReadingPathId = null ,
+        PaymentMethod? PaymentMethod = null,
+    OrderChannel Channel = OrderChannel.Website,
+    bool ConfirmOrder = false,
+    decimal? ConfirmedTotal = null) : ICommand<CheckoutCartResponse>;
 
-public sealed record CheckoutCartResponse(string OrderNumber, string CheckoutUrl, DateTimeOffset ExpiresAtUtc);
+public sealed record CheckoutCartResponse(
+    string OrderNumber,
+    string? CheckoutUrl,
+    DateTimeOffset? ExpiresAtUtc,
+    PaymentInstructionsDto? Payment = null);

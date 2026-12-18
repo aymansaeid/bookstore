@@ -66,18 +66,50 @@ public sealed class Order : AggregateRoot<int>
 
     public byte[] RowVersion { get; private set; } = [];
 
+
     public bool CanBeMarkedPaid => Status == OrderStatus.PendingPayment;
-    public bool CanBeShipped => Status == OrderStatus.Paid;
+    public bool CanBeShipped => Status is OrderStatus.Paid or OrderStatus.Confirmed;
     public bool CanBeDelivered => Status == OrderStatus.Shipped;
     public bool CanCorrectTracking => Status == OrderStatus.Shipped;
-    public bool CanBeCancelled => Status is OrderStatus.PendingPayment or OrderStatus.Paid;
+
+    /// What customers may cancel themselves: anything that hasn't left the shop.
+    public bool CanBeCancelledByCustomer =>
+        Status is OrderStatus.PendingPayment or OrderStatus.Paid
+            or OrderStatus.AwaitingConfirmation or OrderStatus.Confirmed;
+
+    /// The store may also cancel a cash-on-delivery parcel that's out but
+    /// unpaid: refused at the door, or came back undelivered.
+    public bool CanBeCancelled => CanBeCancelledByCustomer || IsCodOutForDelivery;
+
     public bool CanBeExpired => Status == OrderStatus.PendingPayment;
-    public bool CanBeRefunded => Status is OrderStatus.Paid or OrderStatus.Shipped or OrderStatus.Delivered;
+
+    public bool CanBeRefunded =>
+        Status is OrderStatus.Paid or OrderStatus.Shipped or OrderStatus.Delivered && !IsCodOutForDelivery;
+
+    public bool CanReceiveTransfer =>
+        Status == OrderStatus.PendingPayment && PaymentMethod == PaymentMethod.BankTransfer;
+
+    public bool CanBeConfirmedForCashOnDelivery => Status == OrderStatus.AwaitingConfirmation;
+
+    public bool IsCodOutForDelivery =>
+        Status == OrderStatus.Shipped && PaymentMethod == PaymentMethod.CashOnDelivery && PaidAtUtc is null;
+
 
     public Money PathDiscountAmount { get; private set; } = null!;
     public int? AppliedReadingPathId { get; private set; }
 
     public Money CouponDiscountAmount => DiscountAmount.Subtract(PathDiscountAmount);
+
+    public PaymentMethod PaymentMethod { get; private set; } = PaymentMethod.Card;
+    public OrderChannel Channel { get; private set; } = OrderChannel.Website;
+    public DateTimeOffset? ConfirmedAtUtc { get; private set; }
+
+    public bool IsManualPayment => PaymentMethod.IsManual();
+
+    /// Bank transfer only: the books are held until then, and the sweep
+    /// cancels the order after it. Same column as the card session expiry.
+    public DateTimeOffset? PaymentDueAtUtc =>
+        PaymentMethod == PaymentMethod.BankTransfer ? CheckoutExpiresAtUtc : null;
 
     public Language Language { get; private set; } = Languages.Default;
 
@@ -211,6 +243,72 @@ public sealed class Order : AggregateRoot<int>
             DateTimeOffset.UtcNow));
     }
 
+    /// Manual payment: no gateway session. Bank transfer waits PendingPayment
+    /// until the store sees the money, and expires at the deadline. Cash on
+    /// delivery waits for the store to call the customer, with no deadline.
+    /// Call it last, once lines, discounts and shipping are final.
+    public void PlaceWithManualPayment(PaymentMethod method, OrderChannel channel, DateTimeOffset? paymentDueAtUtc)
+    {
+        if (Status != OrderStatus.PendingPayment || CheckoutSessionId is not null || PaymentMethod != PaymentMethod.Card)
+            throw new InvalidOrderStateTransitionException(Id, Status, "place with a manual payment");
+        if (!method.IsManual())
+            throw new ArgumentException("Only bank transfer or cash on delivery are placed manually.", nameof(method));
+        if (_lines.Count == 0)
+            throw new InvalidOperationException("An order needs at least one line.");
+
+        PaymentMethod = method;
+        Channel = channel;
+
+        if (method == PaymentMethod.BankTransfer)
+        {
+            if (paymentDueAtUtc is not { } due || due <= DateTimeOffset.UtcNow)
+                throw new ArgumentException("A bank transfer needs a payment deadline in the future.", nameof(paymentDueAtUtc));
+
+            CheckoutExpiresAtUtc = due;
+        }
+        else
+        {
+            Status = OrderStatus.AwaitingConfirmation;
+            CheckoutExpiresAtUtc = null;
+        }
+
+        Raise(new OrderPlacedDomainEvent(OrderNumber, method, channel, DateTimeOffset.UtcNow));
+    }
+
+    /// The store saw the transfer in its account. Same Paid transition (and
+    /// confirmation email) as a card payment.
+    public void ConfirmBankTransfer(string reference)
+    {
+        if (!CanReceiveTransfer)
+            throw new InvalidOrderStateTransitionException(Id, Status, "confirm a bank transfer for");
+
+        MarkAsPaid(reference);
+    }
+
+    /// Extends from the current deadline, or from now if it has already passed.
+    public void ExtendPaymentDeadline(TimeSpan extension, DateTimeOffset nowUtc)
+    {
+        if (!CanReceiveTransfer)
+            throw new InvalidOrderStateTransitionException(Id, Status, "extend the payment deadline of");
+        if (extension <= TimeSpan.Zero || extension > TimeSpan.FromDays(7))
+            throw new ArgumentOutOfRangeException(nameof(extension), "Extend by 1 hour to 7 days.");
+
+        var from = CheckoutExpiresAtUtc is { } due && due > nowUtc ? due : nowUtc;
+        CheckoutExpiresAtUtc = from + extension;
+    }
+
+    /// Cash on delivery: the store reached the customer and they confirmed.
+    public void ConfirmCashOnDelivery()
+    {
+        if (!CanBeConfirmedForCashOnDelivery)
+            throw new InvalidOrderStateTransitionException(Id, Status, "confirm");
+
+        Status = OrderStatus.Confirmed;
+        ConfirmedAtUtc = DateTimeOffset.UtcNow;
+
+        Raise(new OrderConfirmedDomainEvent(Id, OrderNumber, DateTimeOffset.UtcNow));
+    }
+
     /// No domain event: expiry is fully handled inside the sweep's own
     /// transaction, and nothing needs to react to it asynchronously. (An
     /// abandoned-cart reminder email would be marketing under KVKK and needs
@@ -221,6 +319,11 @@ public sealed class Order : AggregateRoot<int>
             throw new InvalidOrderStateTransitionException(Id, Status, "expire");
 
         Status = OrderStatus.Expired;
+
+        // A bank-transfer order was invoiced to the customer, so they're told
+        // it lapsed. Abandoned card checkouts stay silent (see above).
+        if (PaymentMethod == PaymentMethod.BankTransfer)
+            Raise(new OrderPaymentExpiredDomainEvent(Id, OrderNumber, DateTimeOffset.UtcNow));
     }
 
     public void Cancel(string reason, bool byCustomer = false)
@@ -296,9 +399,19 @@ public sealed class Order : AggregateRoot<int>
         if (!CanBeDelivered)
             throw new InvalidOrderStateTransitionException(Id, Status, "mark as delivered");
 
+        var now = DateTimeOffset.UtcNow;
         Status = OrderStatus.Delivered;
-        DeliveredAtUtc = DateTimeOffset.UtcNow;
-        Raise(new OrderDeliveredDomainEvent(Id, OrderNumber, DateTimeOffset.UtcNow));
+        DeliveredAtUtc = now;
+
+        // Cash on delivery: the courier collected the money at the door, so
+        // this is when it becomes revenue (reports count by PaidAtUtc).
+        if (PaymentMethod == PaymentMethod.CashOnDelivery && PaidAtUtc is null)
+        {
+            PaidAtUtc = now;
+            PaymentReference = $"cod-{OrderNumber}";
+        }
+
+        Raise(new OrderDeliveredDomainEvent(Id, OrderNumber, now));
     }
 
     public void Refund()

@@ -38,3 +38,15 @@ public sealed record OrderShippedDomainEvent(
     string Carrier,
     string TrackingNumber,
     DateTimeOffset OccurredOnUtc) : IDomainEvent;
+
+/// Raised before the order has an Id (it's raised while the new order is
+/// being inserted), so handlers load it by OrderNumber.
+public sealed record OrderPlacedDomainEvent(
+    string OrderNumber,
+    PaymentMethod PaymentMethod,
+    OrderChannel Channel,
+    DateTimeOffset OccurredOnUtc) : IDomainEvent;
+
+public sealed record OrderConfirmedDomainEvent(int OrderId, string OrderNumber, DateTimeOffset OccurredOnUtc) : IDomainEvent;
+
+public sealed record OrderPaymentExpiredDomainEvent(int OrderId, string OrderNumber, DateTimeOffset OccurredOnUtc) : IDomainEvent;

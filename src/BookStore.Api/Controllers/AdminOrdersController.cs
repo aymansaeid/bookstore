@@ -10,11 +10,16 @@ using BookStore.Domain.Users;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace BookStore.Api.Controllers;
 
 public sealed record ShipOrderRequest(string Carrier, string TrackingNumber);
 public sealed record CancelOrderRequest(string Reason);
+
+public sealed record ConfirmTransferRequest(decimal AmountReceived, string? BankReference, bool AcceptShortfall = false);
+public sealed record ExtendPaymentRequest(int Hours);
+public sealed record ConfirmCodRequest(string? Note);
 
 [Authorize(Roles = nameof(AdminRole.Admin))]
 [ApiController]
@@ -71,4 +76,29 @@ public sealed class AdminOrdersController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Documents(int id, CancellationToken ct) =>
     (await sender.Send(new GetAdminOrderLegalRecordsQuery(id), ct)).ToActionResult();
+
+    /// The transfer arrived: Paid, stock sold, confirmation email.
+    [HttpPost("{id:int}/confirm-transfer")]
+    [ProducesResponseType(typeof(AdminOrderDetailsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ConfirmTransfer(int id, ConfirmTransferRequest request, CancellationToken ct) =>
+        (await sender.Send(new ConfirmBankTransferCommand(
+            id, request.AmountReceived, request.BankReference, request.AcceptShortfall), ct)).ToActionResult();
+
+    [HttpPost("{id:int}/extend-payment")]
+    [ProducesResponseType(typeof(AdminOrderDetailsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ExtendPayment(int id, ExtendPaymentRequest request, CancellationToken ct) =>
+        (await sender.Send(new ExtendPaymentDeadlineCommand(id, request.Hours), ct)).ToActionResult();
+
+    /// Cash on delivery confirmed with the customer: stock sold, ready to ship.
+    [HttpPost("{id:int}/confirm-cod")]
+    [ProducesResponseType(typeof(AdminOrderDetailsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ConfirmCod(
+        int id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ConfirmCodRequest? request, CancellationToken ct) =>
+        (await sender.Send(new ConfirmCashOnDeliveryCommand(id, request?.Note), ct)).ToActionResult();
 }

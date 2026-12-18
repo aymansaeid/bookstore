@@ -1,4 +1,5 @@
 ﻿using BookStore.Application.Common;
+using BookStore.Domain.Orders;
 
 namespace BookStore.Application.Orders.Checkout;
 
@@ -42,4 +43,12 @@ public static class CheckoutErrors
     Error.Validation(problem, missingBookIds.Count > 0
         ? $"The reading path discount needs these books in the cart: {string.Join(", ", missingBookIds)}."
         : "The reading path discount can't be applied to this cart.");
+
+    public static Error PaymentMethodUnavailable(PaymentMethod method, string reason) =>
+    Error.Validation("Checkout.PaymentMethodUnavailable",
+        $"{method} isn't available for this order ({reason}).");
+
+    public static Error TotalChanged(decimal currentTotal, string currency) =>
+        Error.Conflict("Checkout.TotalChanged",
+            $"The order total is now {currentTotal:0.00} {currency}. Review it and confirm again.");
 }

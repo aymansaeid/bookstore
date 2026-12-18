@@ -46,6 +46,19 @@ public sealed class CheckoutCartCommandValidator : AbstractValidator<CheckoutCar
             .NotEmpty().WithMessage("The Idempotency-Key header is required.")
             .Length(8, 100);
         RuleFor(x => x.ReadingPathId).GreaterThan(0).When(x => x.ReadingPathId.HasValue);
+
+        RuleFor(x => x.PaymentMethod).IsInEnum().When(x => x.PaymentMethod is not null);
+        RuleFor(x => x.Channel).IsInEnum();
+
+        // A manual order is a promise to pay: the customer confirms it
+        // explicitly, and confirms the exact total they were shown.
+        When(x => x.PaymentMethod is PaymentMethod.BankTransfer or PaymentMethod.CashOnDelivery, () =>
+        {
+            RuleFor(x => x.ConfirmOrder).Equal(true)
+                .WithMessage("Confirm the order before placing it.");
+            RuleFor(x => x.ConfirmedTotal).NotNull().GreaterThanOrEqualTo(0)
+                .WithMessage("Send the total the customer confirmed.");
+        });
     }
 
     internal static bool IsPickup(CheckoutCartCommand x) =>

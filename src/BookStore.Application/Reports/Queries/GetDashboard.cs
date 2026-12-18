@@ -80,7 +80,7 @@ public sealed class GetDashboardQueryHandler(
         return Result.Success(new DashboardDto(
             from, to, store.Currency,
             revenue, paidOrders, average, orders.Sum(o => o.Units),
-            statusCounts.GetValueOrDefault(OrderStatus.Paid),
+            statusCounts.GetValueOrDefault(OrderStatus.Paid) + statusCounts.GetValueOrDefault(OrderStatus.Confirmed),
             statusCounts.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
             daily, topCountries, lowStock));
     }

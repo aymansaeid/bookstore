@@ -29,6 +29,7 @@ public sealed class CheckoutCartCommandHandler(
     IUnitOfWork unitOfWork,
     IOptions<StoreOptions> storeOptions,
     IOptions<PaymentOptions> paymentOptions,
+        IOptions<PaymentMethodOptions> paymentMethodOptions,
     IOptions<ReturnOptions> returnOptions,
     ILogger<CheckoutCartCommandHandler> logger,
     PathDiscountCalculator pathDiscountCalculator,
@@ -48,6 +49,12 @@ public sealed class CheckoutCartCommandHandler(
         {
             var sameRequester = previous.CustomerEmail == command.CustomerEmail.Trim().ToLowerInvariant();
 
+            // Manual orders have no payment page to return to: the same key
+            // always gets the same order and its payment instructions back,
+            // whatever its status, so a retry can never create a second order.
+            if (sameRequester && previous.IsManualPayment)
+                return Result.Success(ManualPayments.ToCheckoutResponse(previous, paymentMethodOptions.Value));
+
             if (sameRequester
                 && previous.Status == OrderStatus.PendingPayment
                 && previous.CheckoutUrl is not null
@@ -59,6 +66,14 @@ public sealed class CheckoutCartCommandHandler(
             return Result.Failure<CheckoutCartResponse>(CheckoutErrors.IdempotencyKeyReused);
         }
 
+        // 0d. Is this payment method switched on at all? Country and total
+        // are checked once the order is built (step 8m).
+        var paymentMethod = command.PaymentMethod ?? PaymentMethod.Card;
+        var methodOptions = paymentMethodOptions.Value;
+
+        if (!PaymentMethodPolicy.IsEnabled(paymentMethod, methodOptions))
+            return Result.Failure<CheckoutCartResponse>(
+                CheckoutErrors.PaymentMethodUnavailable(paymentMethod, PaymentMethodPolicy.Disabled));
         // 0b. The checkout language: the body's "language" when sent, else
         // Accept-Language. It becomes the order's language (emails, links) and
         // decides which legal texts the buyer must accept.
@@ -254,6 +269,50 @@ public sealed class CheckoutCartCommandHandler(
 
         if (legalRecords.Count == 0)
             logger.LogWarning("Order {OrderNumber} placed with no published legal documents.", order.OrderNumber);
+
+        // 8m. Manual payment (bank transfer / cash on delivery): no gateway.
+        if (paymentMethod.IsManual())
+        {
+            var availability = PaymentMethodPolicy.Check(
+                paymentMethod, order.ShippingAddress.CountryCode, order.Total.Amount, methodOptions);
+
+            Error? refusal = !availability.Available
+                ? CheckoutErrors.PaymentMethodUnavailable(paymentMethod, availability.UnavailableReason!)
+                : command.ConfirmedTotal != order.Total.Amount
+                    ? CheckoutErrors.TotalChanged(order.Total.Amount, order.Total.Currency)
+                    : null;
+
+            if (refusal is not null)
+            {
+                await CompensateAsync(reserved, redeemedCouponCode, sessionId: null, ct);
+                return Result.Failure<CheckoutCartResponse>(refusal);
+            }
+
+            DateTimeOffset? paymentDue = paymentMethod == PaymentMethod.BankTransfer
+                ? DateTimeOffset.UtcNow.AddHours(methodOptions.TransferHoldHours)
+                : null;
+
+            try
+            {
+                order.PlaceWithManualPayment(paymentMethod, command.Channel, paymentDue);
+                orderRepository.Add(order);
+
+                foreach (var record in legalRecords)
+                    orderLegalRecordRepository.Add(record);
+
+                await unitOfWork.SaveChangesAsync(ct);
+            }
+            catch
+            {
+                await CompensateAsync(reserved, redeemedCouponCode, sessionId: null, ct);
+                throw;
+            }
+
+            logger.LogInformation("Order {OrderNumber} placed: {Method} via {Channel}.",
+                order.OrderNumber, paymentMethod, command.Channel);
+
+            return Result.Success(ManualPayments.ToCheckoutResponse(order, methodOptions));
+        }
 
         // 8. Payment session.
         var orderQuery = $"?order={Uri.EscapeDataString(order.OrderNumber)}";

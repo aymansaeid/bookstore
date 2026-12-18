@@ -5,6 +5,8 @@ using BookStore.Application.Orders;
 using BookStore.Application.Orders.Checkout;
 using BookStore.Application.Orders.Commands;
 using BookStore.Application.Orders.Queries;
+using BookStore.Application.Payments;
+using BookStore.Application.Payments.Queries;
 using BookStore.Domain.Orders;
 using BookStore.Infrastructure.Auth;
 using MediatR;
@@ -17,7 +19,7 @@ using System.Security.Claims;
 namespace BookStore.Api.Controllers;
 
 public sealed record TrackOrderRequest(string OrderNumber, string Email);
-
+public sealed record PaymentInstructionsRequest(string OrderNumber, string Email);
 public sealed record CheckoutRequest(
     string CustomerEmail,
     IReadOnlyCollection<CartLineDto> Lines,
@@ -29,7 +31,11 @@ public sealed record CheckoutRequest(
     bool GiftWrap = false,
     string? GiftMessage = null,
     string? Language = null,
-    int? ReadingPathId = null);
+    int? ReadingPathId = null,
+    PaymentMethod? PaymentMethod = null,
+    OrderChannel Channel = OrderChannel.Website,
+    bool ConfirmOrder = false,
+    decimal? ConfirmedTotal = null);
 
 public sealed record QuoteRequest(
     IReadOnlyCollection<CartLineDto> Lines,
@@ -80,7 +86,11 @@ public sealed class OrdersController(ISender sender) : ControllerBase
             request.GiftWrap,
             request.GiftMessage,
             request.Language,
-            request.ReadingPathId);
+            request.ReadingPathId,
+                request.PaymentMethod,
+            request.Channel,
+            request.ConfirmOrder,
+            request.ConfirmedTotal);
 
         return (await sender.Send(command, ct)).ToActionResult();
     }
@@ -129,4 +139,19 @@ public sealed class OrdersController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Documents(OrderDocumentsRequest r, CancellationToken ct) =>
         (await sender.Send(new GetOrderLegalRecordsQuery(r.OrderNumber, r.Email), ct)).ToActionResult();
+
+    /// Which payment methods to show at checkout, for this address and total.
+    [HttpGet("payment-methods")]
+    [ProducesResponseType(typeof(PaymentMethodsDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> PaymentMethods(
+        [FromQuery] string? countryCode, [FromQuery] decimal? total, CancellationToken ct) =>
+        (await sender.Send(new GetPaymentMethodsQuery(countryCode, total), ct)).ToActionResult();
+
+    /// IBAN, deadline and WhatsApp link again, for the success and tracking pages.
+    [HttpPost("payment-instructions")]
+    [EnableRateLimiting("order-lookup")]
+    [ProducesResponseType(typeof(PaymentInstructionsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PaymentInstructions(PaymentInstructionsRequest request, CancellationToken ct) =>
+        (await sender.Send(new GetPaymentInstructionsQuery(request.OrderNumber, request.Email), ct)).ToActionResult();
 }

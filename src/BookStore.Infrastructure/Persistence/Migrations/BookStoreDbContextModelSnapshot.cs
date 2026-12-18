@@ -887,6 +887,11 @@ namespace BookStore.Infrastructure.Persistence.Migrations
                     b.Property<bool>("CancelledByCustomer")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTimeOffset?>("CheckoutExpiresAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -902,6 +907,9 @@ namespace BookStore.Infrastructure.Persistence.Migrations
                     b.Property<string>("CheckoutUrl")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAtUtc")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
@@ -936,6 +944,11 @@ namespace BookStore.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("PaidAtUtc")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("PaymentReference")
                         .HasMaxLength(200)

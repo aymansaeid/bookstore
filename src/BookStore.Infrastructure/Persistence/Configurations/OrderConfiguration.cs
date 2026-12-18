@@ -119,6 +119,11 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Navigation(o => o.PathDiscountAmount).IsRequired();
         builder.Ignore(o => o.CouponDiscountAmount);
 
+        builder.Property(o => o.PaymentMethod).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(o => o.Channel).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Ignore(o => o.IsManualPayment);
+        builder.Ignore(o => o.PaymentDueAtUtc);
+
     }
 
     private static void ConfigureMoney(OwnedNavigationBuilder<Order, Money> owned, string columnPrefix)

@@ -34,7 +34,7 @@ public static class LibraryOwnershipCalculator
 
         // Cancelled, expired, unpaid and fully refunded orders never count.
         var lines = customerOrders
-            .Where(o => o.Status is OrderStatus.Paid or OrderStatus.Shipped or OrderStatus.Delivered)
+            .Where(o => o.Status is OrderStatus.Paid or OrderStatus.Confirmed or OrderStatus.Shipped or OrderStatus.Delivered)
             .SelectMany(o => o.Lines.Select(l => (Order: o, Line: l)))
             .GroupBy(x => x.Line.BookId);
 
@@ -43,7 +43,7 @@ public static class LibraryOwnershipCalculator
             var delivered = group.Where(x => x.Order.Status == OrderStatus.Delivered).Sum(x => x.Line.Quantity);
             var inTransit = group.Where(x => x.Order.Status != OrderStatus.Delivered).Sum(x => x.Line.Quantity);
             var keptDelivered = delivered - returnedByBook.GetValueOrDefault(group.Key);
-            var acquiredAt = group.Min(x => x.Order.PaidAtUtc);
+            var acquiredAt = group.Min(x => x.Order.PaidAtUtc ?? x.Order.CreatedAtUtc);
 
             if (keptDelivered > 0)
                 result[group.Key] = new OwnedBook(LibraryOwnership.Purchased, acquiredAt);

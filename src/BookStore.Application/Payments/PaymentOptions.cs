@@ -3,7 +3,8 @@
 public enum PaymentProvider
 {
     Mock = 0,
-    Stripe = 1
+    Stripe = 1,
+    None = 2
 }
 
 public sealed class PaymentOptions

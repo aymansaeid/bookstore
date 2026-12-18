@@ -1,0 +1,47 @@
+﻿using BookStore.Domain.Orders;
+
+namespace BookStore.Application.Payments;
+
+public sealed record PaymentMethodAvailability(PaymentMethod Method, bool Available, string? UnavailableReason);
+
+/// One answer to "can this order be paid this way?", shared by the methods
+/// list the checkout page shows and by checkout itself.
+public static class PaymentMethodPolicy
+{
+    public const string Disabled = "Disabled";
+    public const string CountryRequired = "CountryRequired";
+    public const string CountryNotSupported = "CountryNotSupported";
+    public const string OrderTotalTooHigh = "OrderTotalTooHigh";
+
+    public static readonly PaymentMethod[] DisplayOrder =
+        [PaymentMethod.BankTransfer, PaymentMethod.CashOnDelivery, PaymentMethod.Card];
+
+    public static bool IsEnabled(PaymentMethod method, PaymentMethodOptions o) => method switch
+    {
+        PaymentMethod.Card => o.CardEnabled,
+        PaymentMethod.BankTransfer => o.BankTransferEnabled,
+        PaymentMethod.CashOnDelivery => o.CashOnDeliveryEnabled,
+        _ => false
+    };
+
+    public static PaymentMethodAvailability Check(
+        PaymentMethod method, string? countryCode, decimal? orderTotal, PaymentMethodOptions o)
+    {
+        if (!IsEnabled(method, o))
+            return new(method, false, Disabled);
+
+        if (method != PaymentMethod.CashOnDelivery)
+            return new(method, true, null);
+
+        if (string.IsNullOrWhiteSpace(countryCode))
+            return new(method, false, CountryRequired);
+
+        if (!o.CashOnDeliveryCountries.Contains(countryCode.Trim(), StringComparer.OrdinalIgnoreCase))
+            return new(method, false, CountryNotSupported);
+
+        if (o.CashOnDeliveryMaxTotal > 0 && orderTotal > o.CashOnDeliveryMaxTotal)
+            return new(method, false, OrderTotalTooHigh);
+
+        return new(method, true, null);
+    }
+}

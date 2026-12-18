@@ -8,5 +8,7 @@ public enum OrderStatus
     Delivered = 3,
     Cancelled = 4,
     Expired = 5,
-    Refunded = 6
+    Refunded = 6,
+    AwaitingConfirmation = 7,
+    Confirmed = 8
 }
