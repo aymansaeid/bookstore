@@ -123,7 +123,10 @@ public static partial class LegalTemplateRenderer
             _ => CultureInfo.GetCultureInfo("ar-EG")
         };
 
-        string Money(decimal? amount) => amount is { } a ? $"{a.ToString("N2", culture)} {c.Currency}" : "—";
+        // Lira as ₺, the way the store shows prices; other currencies by code.
+        var currency = c.Currency == "TRY" ? "₺" : c.Currency;
+        string Money(decimal? amount) => amount is { } a ? $"{a.ToString("N2", culture)} {currency}" : "—";
+        var labels = Labels.For(c.Language);
 
         string? orderDate = null;
         if (c.OrderDateUtc is { } utc)
@@ -142,14 +145,15 @@ public static partial class LegalTemplateRenderer
             ["SellerTaxOffice"] = Escape(c.Seller.TaxOffice),
             ["SellerTaxNumber"] = Escape(c.Seller.TaxNumber),
             ["SellerMersis"] = Escape(c.Seller.MersisNumber),
-            ["OrderNumber"] = Escape(c.OrderNumber),
+            // Before the order exists (checkout preview) say when it's given, not «—».
+            ["OrderNumber"] = c.OrderNumber is null ? Escape(labels.OrderNumberPending) : Escape(c.OrderNumber),
             ["OrderDate"] = Escape(orderDate),
             ["CustomerName"] = Escape(c.CustomerName),
             ["CustomerEmail"] = Escape(c.CustomerEmail),
             ["CustomerPhone"] = Escape(c.CustomerPhone),
             ["DeliveryAddress"] = Escape(c.DeliveryAddress),
             ["ShippingMethod"] = Escape(c.ShippingMethod),
-            ["ItemsTable"] = ItemsTable(c.Lines, Money),
+            ["ItemsTable"] = ItemsTable(c.Lines, Money, labels),
             ["Subtotal"] = Escape(Money(c.Subtotal)),
             ["Discount"] = Escape(Money(c.Discount)),
             ["Shipping"] = Escape(Money(c.Shipping)),
@@ -159,12 +163,24 @@ public static partial class LegalTemplateRenderer
         };
     }
 
-    private static string ItemsTable(IReadOnlyList<LegalLine>? lines, Func<decimal?, string> money)
+    /// The words the renderer itself writes, in the document's language.
+    private sealed record Labels(string Book, string Quantity, string UnitPrice, string LineTotal, string OrderNumberPending)
+    {
+        public static Labels For(string language) => language switch
+        {
+            "tr" => new("Kitap", "Adet", "Birim fiyat", "Tutar", "Sipariş onaylanınca verilir"),
+            "en" => new("Book", "Qty", "Unit price", "Total", "Given when the order is placed"),
+            _ => new("الكتاب", "الكمية", "سعر الوحدة", "المجموع", "يُحدَّد عند تأكيد الطلب")
+        };
+    }
+
+    private static string ItemsTable(IReadOnlyList<LegalLine>? lines, Func<decimal?, string> money, Labels labels)
     {
         if (lines is null || lines.Count == 0)
             return "—";
 
-        var builder = new StringBuilder("\n\n| # | Title | Qty | Unit price | Total |\n|---|---|---|---|---|\n");
+        var builder = new StringBuilder(
+            $"\n\n| # | {labels.Book} | {labels.Quantity} | {labels.UnitPrice} | {labels.LineTotal} |\n|---|---|---|---|---|\n");
         for (var i = 0; i < lines.Count; i++)
         {
             var l = lines[i];

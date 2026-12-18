@@ -27,9 +27,12 @@ export function Prose({
   className,
   lang,
   dir,
+  bare = false,
 }: {
   html: string;
   className?: string;
+  /** Skip the default prose look: `className` styles the text alone (e.g. legal texts). */
+  bare?: boolean;
   /** The text's own language, when it differs from the page's (e.g. Arabic on /en). */
   lang?: string;
   dir?: 'rtl' | 'ltr';
@@ -37,7 +40,7 @@ export function Prose({
   const fragment = useMemo(() => toFragment(html), [html]);
   return (
     <div
-      className={cx(styles.prose, className)}
+      className={cx(!bare && styles.prose, className)}
       lang={lang}
       dir={dir}
       dangerouslySetInnerHTML={{ __html: fragment }}

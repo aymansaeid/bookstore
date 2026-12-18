@@ -1,0 +1,145 @@
+/*
+ * Server-rendered legal text (pre-information form, contract): one look in
+ * the checkout documents dialog and on the /legal pages. The HTML comes from
+ * Markdown, so everything is styled by element.
+ */
+.legal {
+  overflow-wrap: anywhere;
+  color: var(--ink2);
+  font-size: 14.5px;
+  line-height: 1.9;
+}
+
+.legal > :first-child {
+  margin-block-start: 0;
+}
+
+/* Articles: «Madde 3 – Ürünler ve fiyat», «المادة ٣ – …». */
+.legal :where(h2) {
+  margin-block: 28px 12px;
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--line);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.legal > h2:first-child {
+  padding-block-start: 0;
+  border: 0;
+}
+
+/* «Satıcı» / «Alıcı»: small caps-like labels over each party's card. */
+.legal :where(h3) {
+  margin-block: 16px 8px;
+  color: var(--ink3);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.legal :where(p) {
+  margin-block-end: 10px;
+}
+
+.legal :where(strong) {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.legal :where(ul, ol) {
+  display: grid;
+  gap: 6px;
+  margin-block-end: 12px;
+  padding-inline-start: 20px;
+  list-style: revert;
+}
+
+.legal :where(li)::marker {
+  color: var(--gold);
+}
+
+/* A party's details right under its label: a quiet card, not bullets. */
+.legal :where(h3 + ul) {
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--paper);
+  list-style: none;
+}
+
+/* The key right (withdrawal): a gold callout. */
+.legal :where(blockquote) {
+  margin-block: 12px 14px;
+  padding: 12px 16px;
+  border-inline-start: 3px solid var(--gold);
+  border-radius: 12px;
+  background: var(--goldl);
+  color: var(--ink);
+}
+
+.legal :where(blockquote > :last-child) {
+  margin-block-end: 0;
+}
+
+/* Books and totals. Cells wrap, so a table never scrolls sideways at 360px. */
+.legal :where(table) {
+  inline-size: 100%;
+  margin-block: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.legal :where(th, td) {
+  padding: 9px 12px;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.legal :where(th) {
+  background: var(--paper);
+  color: var(--ink3);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.legal :where(th:first-child) {
+  border-start-start-radius: 13px;
+}
+
+.legal :where(th:last-child) {
+  border-start-end-radius: 13px;
+}
+
+.legal :where(th + th, td + td) {
+  border-inline-start: 1px solid var(--line);
+}
+
+.legal :where(tbody tr:last-child > td) {
+  border-block-end: 0;
+}
+
+/* Totals: the last row («Ödenecek toplam») stands out. */
+.legal :where(tbody tr:last-child:has(strong) > td) {
+  background: var(--paper);
+  font-size: 14.5px;
+}
+
+.legal :where(hr) {
+  margin-block: 20px;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+}
+
+@media (max-width: 479px) {
+  .legal :where(th, td) {
+    padding: 8px;
+  }
+}

@@ -5,8 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { directionOfCode, languageName, UI_LANGUAGE } from '@/app/locale';
 import { checkoutApi } from '@/features/checkout/api';
 import type { LegalDocumentType, LegalPreviewRequest } from '@/features/checkout/types';
+import legalText from '@/features/legal/legalText.module.css';
 import { errorMessage } from '@/shared/api/errorMessages';
 import { cx } from '@/shared/lib/cx';
+import { Button } from '@/shared/ui/Button/Button';
 import { Icon } from '@/shared/ui/Icon/Icon';
 
 import styles from './LegalDocumentsDialog.module.css';
@@ -29,9 +31,12 @@ function DocumentBody({ request, tab }: { request: LegalPreviewRequest; tab: Leg
 
   if (preview.isPending) {
     return (
-      <p className={styles.state} aria-busy="true">
-        {t('preparing')}
-      </p>
+      <div className={styles.loading} aria-busy="true" aria-label={t('preparing')}>
+        <p className={styles.state}>{t('preparing')}</p>
+        <span className={styles.bar} />
+        <span className={styles.bar} />
+        <span className={cx(styles.bar, styles.short)} />
+      </div>
     );
   }
   if (preview.isError) {
@@ -49,6 +54,7 @@ function DocumentBody({ request, tab }: { request: LegalPreviewRequest; tab: Leg
   if (!document) {
     return <p className={styles.state}>{t('notPublished')}</p>;
   }
+
   // Not published in this language yet: the text in force, in its own language.
   const other = document.language && document.language !== UI_LANGUAGE ? document.language : null;
   return (
@@ -62,9 +68,21 @@ function DocumentBody({ request, tab }: { request: LegalPreviewRequest; tab: Leg
         lang={other ?? undefined}
         dir={other ? directionOfCode(other) : undefined}
       >
-        <h3 className={styles.docTitle}>{document.title}</h3>
+        <header className={styles.docHead}>
+          <span className={styles.docIcon} aria-hidden="true">
+            <Icon name="doc" size={20} />
+          </span>
+          <div>
+            <h3 className={styles.docTitle}>{document.title}</h3>
+            <p className={styles.docMeta}>
+              <span dir="ltr">v{document.version}</span>
+              {' · '}
+              {t('preparedFor')}
+            </p>
+          </div>
+        </header>
         {/* Safe fragment rendered by the server, no scripts possible (§5c). */}
-        <div className={styles.html} dangerouslySetInnerHTML={{ __html: document.html }} />
+        <div className={legalText.legal} dangerouslySetInnerHTML={{ __html: document.html }} />
       </article>
     </>
   );
@@ -78,7 +96,10 @@ interface LegalDocumentsDialogProps {
   onTab: (tab: LegalDocumentType) => void;
 }
 
-/** The two documents filled in with this cart and buyer, before paying (§5c). */
+/**
+ * The two documents filled in with this cart and buyer, before ordering (§5c).
+ * A bottom sheet on phones, a centred window from 768px.
+ */
 export function LegalDocumentsDialog({
   dialogRef,
   request,
@@ -86,25 +107,31 @@ export function LegalDocumentsDialog({
   onTab,
 }: LegalDocumentsDialogProps) {
   const { t } = useTranslation('checkout');
+  const close = () => {
+    dialogRef.current?.close();
+  };
 
   return (
     <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="legal-dialog-title">
       <div className={styles.head}>
-        <h2 id="legal-dialog-title" className={styles.title}>
-          {t('legal.title')}
-        </h2>
+        <span className={styles.handle} aria-hidden="true" />
+        <div className={styles.headText}>
+          <h2 id="legal-dialog-title" className={styles.title}>
+            {t('legal.title')}
+          </h2>
+          <p className={styles.subtitle}>{t('legal.subtitle')}</p>
+        </div>
         <button
           type="button"
           className={styles.close}
           aria-label={t('legal.close')}
-          onClick={() => {
-            dialogRef.current?.close();
-          }}
+          onClick={close}
         >
           <Icon name="x" size={22} />
         </button>
       </div>
-      <div className={styles.tabs}>
+
+      <div className={styles.tabs} role="group" aria-label={t('legal.title')}>
         {LEGAL_TABS.map((item) => (
           <button
             key={item.type}
@@ -119,8 +146,15 @@ export function LegalDocumentsDialog({
           </button>
         ))}
       </div>
+
       <div className={styles.scroll}>
         {request ? <DocumentBody request={request} tab={tab} /> : null}
+      </div>
+
+      <div className={styles.foot}>
+        <Button variant="ink" className={styles.done} onClick={close}>
+          {t('legal.done')}
+        </Button>
       </div>
     </dialog>
   );

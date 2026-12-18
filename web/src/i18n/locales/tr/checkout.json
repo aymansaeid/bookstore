@@ -135,6 +135,9 @@
   },
   "legal": {
     "title": "Sipariş belgeleri",
+    "subtitle": "Sipariş bilgilerinizle hazırlandı. Onaylamadan önce okuyun.",
+    "preparedFor": "Siparişiniz için hazırlandı",
+    "done": "Okudum, kapat",
     "close": "Kapat",
     "preparing": "Belge sipariş bilgilerinizle hazırlanıyor…",
     "notPublished": "Bu belge henüz yayımlanmadı.",

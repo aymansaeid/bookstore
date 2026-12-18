@@ -135,6 +135,9 @@
   },
   "legal": {
     "title": "Order documents",
+    "subtitle": "Prepared with your order details. Read them before confirming.",
+    "preparedFor": "Prepared for your order",
+    "done": "Done reading",
     "close": "Close",
     "preparing": "Preparing the document with your order details…",
     "notPublished": "This document hasn't been published yet.",

@@ -11,6 +11,7 @@ import {
 } from '@/app/locale';
 import { paths } from '@/app/paths';
 import { LEGAL_LINKS, LEGAL_TYPE_BY_SLUG, legalApi } from '@/features/legal/api';
+import legalText from '@/features/legal/legalText.module.css';
 import NotFoundPage from '@/pages/not-found/NotFoundPage';
 import { ApiError } from '@/shared/api/ApiError';
 import { errorMessage } from '@/shared/api/errorMessages';
@@ -102,6 +103,8 @@ export default function LegalPage() {
               />
             </p>
             <Prose
+              bare
+              className={legalText.legal}
               html={data.html}
               lang={fallback ? data.language : undefined}
               dir={fallback ? fallbackDir : undefined}

@@ -1,4 +1,4 @@
-using BookStore.Api.Common;
+﻿using BookStore.Api.Common;
 using BookStore.Api.Extensions;
 using BookStore.Api.OpenApi;
 using BookStore.Application;
@@ -111,6 +111,8 @@ try
     app.UseForwardedHeaders();
 
     await app.Services.SeedInitialAdminAsync();
+    // The pre-information form and contract in Arabic, English and Turkish (never overwrites).
+    await app.Services.SeedStandardLegalTextsAsync();
 
     // Outermost: sees the FINAL status of every request, including 500s the
     // exception handler produced, and logs each request exactly once.
