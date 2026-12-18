@@ -8,6 +8,6 @@
   },
   "meta": "Version <v>{{version}}</v> · published on {{date}}",
   "notPublished": "This document hasn't been published yet.",
-  "fallback": "This document hasn't been published in English yet. Below is the Arabic text, which is the version in force.",
+  "fallback": "This document hasn't been published in English yet. Below is the version in force, in {{language}}.",
   "readArabic": "Read the Arabic text"
 }

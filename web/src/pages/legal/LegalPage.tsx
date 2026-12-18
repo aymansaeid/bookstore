@@ -2,7 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { NavLink, useParams } from 'react-router';
 
-import { DEFAULT_LANGUAGE, pathInLanguage, UI_LANGUAGE } from '@/app/locale';
+import {
+  DEFAULT_LANGUAGE,
+  directionOfCode,
+  languageName,
+  pathInLanguage,
+  UI_LANGUAGE,
+} from '@/app/locale';
 import { paths } from '@/app/paths';
 import { LEGAL_LINKS, LEGAL_TYPE_BY_SLUG, legalApi } from '@/features/legal/api';
 import NotFoundPage from '@/pages/not-found/NotFoundPage';
@@ -42,8 +48,9 @@ export default function LegalPage() {
 
   const notPublished = document.error instanceof ApiError && document.error.status === 404;
   const data = document.data;
-  // English may be served the Arabic text (it applies until a translation is published).
+  // Turkish/English may be served another language's text until theirs is published.
   const fallback = data ? data.language !== UI_LANGUAGE : false;
+  const fallbackDir = data ? directionOfCode(data.language) : undefined;
   const arabicPage =
     UI_LANGUAGE === DEFAULT_LANGUAGE ? null : pathInLanguage(DEFAULT_LANGUAGE, paths.legal(slug));
 
@@ -74,11 +81,15 @@ export default function LegalPage() {
           </>
         ) : data ? (
           <>
-            {fallback && <p className={styles.notice}>{t('fallback')}</p>}
+            {fallback && (
+              <p className={styles.notice}>
+                {t('fallback', { language: languageName(data.language) })}
+              </p>
+            )}
             <h1
               className={styles.title}
               lang={fallback ? data.language : undefined}
-              dir={fallback ? 'rtl' : undefined}
+              dir={fallback ? fallbackDir : undefined}
             >
               {data.title}
             </h1>
@@ -93,7 +104,7 @@ export default function LegalPage() {
             <Prose
               html={data.html}
               lang={fallback ? data.language : undefined}
-              dir={fallback ? 'rtl' : undefined}
+              dir={fallback ? fallbackDir : undefined}
             />
           </>
         ) : (

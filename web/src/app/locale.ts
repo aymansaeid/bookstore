@@ -75,6 +75,21 @@ export const ROUTER_BASENAME: string | undefined =
 
 export const directionOf = (language: UiLanguage): TextDirection => DIRECTIONS[language];
 
+/** A language code's name in this page's language: «Arapça», «Arabic», «الإنجليزية». */
+export function languageName(code: string): string {
+  try {
+    const name = new Intl.DisplayNames([UI_LOCALE], { type: 'language' }).of(code);
+    if (name) return name;
+  } catch {
+    // Old browser without Intl.DisplayNames: fall through.
+  }
+  return isUiLanguage(code) ? LANGUAGE_NAMES[code] : code;
+}
+
+/** The text direction of content in `code` ("ar" → rtl), for text not in the page's language. */
+export const directionOfCode = (code: string): TextDirection =>
+  isUiLanguage(code) ? DIRECTIONS[code] : 'ltr';
+
 /** API guide §2: show every timestamp in the store's zone. */
 export const STORE_TIME_ZONE = 'Europe/Istanbul';
 

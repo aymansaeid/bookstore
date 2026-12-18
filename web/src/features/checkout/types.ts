@@ -191,6 +191,11 @@ export interface RenderedLegalDocument {
   title: string;
   /** Safe server-rendered fragment (no scripts possible), §5c. */
   html: string;
+  /**
+   * The text's own language. It differs from the page's when that language's
+   * texts aren't published yet (Turkish → English → Arabic). Older APIs omit it.
+   */
+  language?: string;
 }
 
 export interface LegalPreview {

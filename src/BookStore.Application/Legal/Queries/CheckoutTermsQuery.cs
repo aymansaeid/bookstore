@@ -8,8 +8,8 @@ using Microsoft.Extensions.Options;
 namespace BookStore.Application.Legal.Queries;
 
 /// Version: what checkout requires. Language: the language of the contract the
-/// buyer will see (null before any is published). Available: false when
-/// checkout in this language is refused (Turkish without Turkish texts).
+/// buyer will see (null before any is published). Available: always true now
+/// (every language falls back); kept so older frontends keep working.
 public sealed record CheckoutTermsDto(string Version, string? Language, bool Available);
 
 public sealed record GetCheckoutTermsQuery(Language Language) : IQuery<CheckoutTermsDto>;

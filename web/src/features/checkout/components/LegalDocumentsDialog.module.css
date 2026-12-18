@@ -72,6 +72,17 @@
   padding: 16px;
 }
 
+/* The text in force is in another language until this one's is published. */
+.notice {
+  margin-block-end: 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--goldl);
+  color: var(--ink2);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
 .state {
   padding-block: 24px;
   color: var(--gray);

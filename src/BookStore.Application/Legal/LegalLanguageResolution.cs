@@ -7,16 +7,13 @@ namespace BookStore.Application.Legal;
 
 public static class LegalLanguagePolicy
 {
-    /// Turkish buyers must accept Turkish texts (Mesafeli Satış Sözleşmesi,
-    /// Ön Bilgilendirme Formu, KVKK Aydınlatma Metni): never a fallback.
-    public static bool RequiresOwnLanguage(Language language) => language == Language.Tr;
-
-    /// Languages to try, in order. English falls back to Arabic; Arabic and
-    /// Turkish never fall back.
+    /// Languages to try, in order: the buyer's own language, then English,
+    /// then Arabic. Checkout is never closed because one language's texts
+    /// aren't published yet; the buyer accepts the texts in force, and the
+    /// order records which language they were in. Publish the Turkish texts
+    /// to show Turkish buyers their own language.
     public static IReadOnlyList<Language> Candidates(Language language) =>
-        language == Language.Ar || RequiresOwnLanguage(language)
-            ? [language]
-            : [language, Languages.Default];
+        new[] { language, Language.En, Languages.Default }.Distinct().ToList();
 }
 
 /// The published document a reader in `language` gets, by the policy above.
@@ -37,14 +34,10 @@ public sealed class LegalDocumentResolver(ILegalDocumentRepository repository)
 
 public static class CheckoutTerms
 {
-    /// The version the terms checkbox must send back, or a failure when this
-    /// language has no fallback and its texts aren't published.
+    /// The version the terms checkbox must send back: the published contract's
+    /// version (in the buyer's language or its fallback), or the config value
+    /// until one is published. Never fails: no language closes checkout.
     public static Result<string> RequiredVersion(
-        LegalDocument? contract, LegalDocument? preInformation, Language language, string configFallback)
-    {
-        if (LegalLanguagePolicy.RequiresOwnLanguage(language) && (contract is null || preInformation is null))
-            return Result.Failure<string>(LegalErrors.TermsUnavailable(language.Code()));
-
-        return Result.Success(contract?.Version ?? configFallback);
-    }
+        LegalDocument? contract, LegalDocument? preInformation, Language language, string configFallback) =>
+        Result.Success(contract?.Version ?? configFallback);
 }

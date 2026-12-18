@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate } from 'react-router';
 
-import { STORE_COUNTRY, UI_DIRECTION, UI_LANGUAGE } from '@/app/locale';
+import { languageName, STORE_COUNTRY, UI_DIRECTION, UI_LANGUAGE } from '@/app/locale';
 import { paths } from '@/app/paths';
 import type { SavedAddress } from '@/features/addresses/api';
 import { useSavedAddresses } from '@/features/addresses/queries';
@@ -497,8 +497,13 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
   const problems = (data?.problems ?? []).filter((problem) => !SELF_HEALED.has(problem.code));
   const quantities = new Map(lines.map((line) => [line.bookId, line.quantity]));
   const busy = isSubmitting || redirecting || sending;
-  // Turkish checkout stays closed until the Turkish legal texts are published (API §2b).
+  // Only an older API closes checkout for a language; it now always falls back (API §2b).
   const termsClosed = config.data?.termsAvailable === false;
+  // Turkish (or English) texts not published yet: the buyer accepts the texts in force.
+  const termsLanguage =
+    config.data?.termsLanguage && config.data.termsLanguage !== UI_LANGUAGE
+      ? config.data.termsLanguage
+      : null;
   const canContinue =
     data !== undefined &&
     data.canCheckout &&
@@ -926,6 +931,11 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
                 {t('contract')}
               </button>
             </p>
+            {termsLanguage && (
+              <p className={styles.termsLanguage}>
+                {t('termsLanguage', { language: languageName(termsLanguage) })}
+              </p>
+            )}
             {termsError && !accepted && (
               <p className={styles.termsError} role="alert">
                 {t('acceptRequired')}

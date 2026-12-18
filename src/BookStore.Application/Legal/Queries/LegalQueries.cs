@@ -126,7 +126,8 @@ public sealed class PreviewCheckoutLegalQueryHandler(
             return document is null
                 ? null
                 : new RenderedLegalDocumentDto(type, document.Version, document.Title,
-                    LegalTemplateRenderer.RenderBody(document.BodyMarkdown, context with { Language = document.Language }));
+                    LegalTemplateRenderer.RenderBody(document.BodyMarkdown, context with { Language = document.Language }),
+                    document.Language);
         }
 
         return Result.Success(new CheckoutLegalPreviewDto(

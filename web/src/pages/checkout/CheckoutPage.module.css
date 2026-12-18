@@ -432,3 +432,11 @@
 .back:disabled {
   opacity: 0.5;
 }
+
+/* The legal texts are in another language until this one's are published. */
+.termsLanguage {
+  margin-block-start: 8px;
+  color: var(--gray);
+  font-size: 12.5px;
+  line-height: 1.6;
+}

@@ -5,7 +5,9 @@ namespace BookStore.Application.Legal;
 public sealed record PublishedLegalDocumentDto(
     LegalDocumentType Type, string Language, string Version, string Title, string Html, DateTimeOffset PublishedAtUtc);
 
-public sealed record RenderedLegalDocumentDto(LegalDocumentType Type, string Version, string Title, string Html);
+/// Language: the text's own language ("ar", "en", "tr"), which can differ
+/// from the buyer's when their language falls back.
+public sealed record RenderedLegalDocumentDto(LegalDocumentType Type, string Version, string Title, string Html, string Language);
 
 public sealed record CheckoutLegalPreviewDto(
     RenderedLegalDocumentDto? PreInformationForm, RenderedLegalDocumentDto? DistanceSalesContract);

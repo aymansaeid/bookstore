@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { directionOfCode, languageName, UI_LANGUAGE } from '@/app/locale';
 import { checkoutApi } from '@/features/checkout/api';
 import type { LegalDocumentType, LegalPreviewRequest } from '@/features/checkout/types';
 import { errorMessage } from '@/shared/api/errorMessages';
@@ -47,12 +49,24 @@ function DocumentBody({ request, tab }: { request: LegalPreviewRequest; tab: Leg
   if (!document) {
     return <p className={styles.state}>{t('notPublished')}</p>;
   }
+  // Not published in this language yet: the text in force, in its own language.
+  const other = document.language && document.language !== UI_LANGUAGE ? document.language : null;
   return (
-    <article className={styles.document} aria-label={document.title}>
-      <h3 className={styles.docTitle}>{document.title}</h3>
-      {/* Safe fragment rendered by the server, no scripts possible (§5c). */}
-      <div className={styles.html} dangerouslySetInnerHTML={{ __html: document.html }} />
-    </article>
+    <>
+      {other && (
+        <p className={styles.notice}>{t('inLanguage', { language: languageName(other) })}</p>
+      )}
+      <article
+        className={styles.document}
+        aria-label={document.title}
+        lang={other ?? undefined}
+        dir={other ? directionOfCode(other) : undefined}
+      >
+        <h3 className={styles.docTitle}>{document.title}</h3>
+        {/* Safe fragment rendered by the server, no scripts possible (§5c). */}
+        <div className={styles.html} dangerouslySetInnerHTML={{ __html: document.html }} />
+      </article>
+    </>
   );
 }
 

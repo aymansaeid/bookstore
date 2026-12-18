@@ -8,6 +8,6 @@
   },
   "meta": "Sürüm <v>{{version}}</v> · {{date}} tarihinde yayımlandı",
   "notPublished": "Bu metnin Türkçesi henüz yayımlanmadı.",
-  "fallback": "Bu metin henüz Türkçe yayımlanmadı. Aşağıda yürürlükteki Arapça metin yer alıyor.",
+  "fallback": "Bu metin henüz Türkçe yayımlanmadı. Aşağıda yürürlükteki metin {{language}} olarak yer alıyor.",
   "readArabic": "Arapça metni okuyun"
 }

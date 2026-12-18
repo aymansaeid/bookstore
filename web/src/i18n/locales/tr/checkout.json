@@ -123,6 +123,7 @@
     "acceptRequired": "Ödemeden önce iki belgeyi de onaylamanız gerekiyor.",
     "secure": "Şifreli bağlantı, güvenli ödeme altyapısı.",
     "redirectingShort": "Yönlendiriliyor…",
+    "termsLanguage": "Yasal metinler şu an yalnızca {{language}} olarak mevcut; yürürlükteki sürüm budur.",
     "reviewTitle": "Siparişi gözden geçirin",
     "backToDetails": "Bilgileri düzenlemeye dön",
     "review": "Siparişi gözden geçir",
@@ -136,7 +137,8 @@
     "title": "Sipariş belgeleri",
     "close": "Kapat",
     "preparing": "Belge sipariş bilgilerinizle hazırlanıyor…",
-    "notPublished": "Bu belge henüz yayımlanmadı."
+    "notPublished": "Bu belge henüz yayımlanmadı.",
+    "inLanguage": "Bu belge henüz Türkçe yayımlanmadı; yürürlükteki metni {{language}} olarak görüyorsunuz."
   },
   "result": {
     "confirmTitle": "Sipariş onayı",

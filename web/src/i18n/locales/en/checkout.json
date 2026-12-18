@@ -123,6 +123,7 @@
     "acceptRequired": "You need to accept both documents before paying.",
     "secure": "Encrypted connection, payment through a secure payment provider.",
     "redirectingShort": "Redirecting…",
+    "termsLanguage": "The legal documents are currently in {{language}}; that's the version in force.",
     "reviewTitle": "Review your order",
     "backToDetails": "Back to edit your details",
     "review": "Review order",
@@ -136,7 +137,8 @@
     "title": "Order documents",
     "close": "Close",
     "preparing": "Preparing the document with your order details…",
-    "notPublished": "This document hasn't been published yet."
+    "notPublished": "This document hasn't been published yet.",
+    "inLanguage": "This document isn't published in English yet, so you're seeing the version in force, in {{language}}."
   },
   "result": {
     "confirmTitle": "Order confirmation",
