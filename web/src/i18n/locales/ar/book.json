@@ -3,12 +3,14 @@
     "loading": "جارٍ تحميل الكتاب…",
     "by": "تأليف:",
     "editedBy": "تحقيق:",
+    "moreByAuthor": "كتب أخرى لـ{{author}}",
     "reviews": "({{n}} مراجعة)",
     "sold": "● {{n}} نسخة بيعت هذا الأسبوع",
     "relatedKicker": "مختارة بعناية",
     "relatedTitle": "يُكمل مكتبتك"
   },
   "specs": {
+    "author": "المؤلف",
     "publisher": "الناشر",
     "editing": "التحقيق",
     "volumes": "المجلدات",

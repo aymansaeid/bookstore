@@ -3,12 +3,14 @@
     "loading": "Kitap yükleniyor…",
     "by": "Yazar:",
     "editedBy": "Tahkik:",
+    "moreByAuthor": "{{author}} kitapları",
     "reviews": "({{n}} değerlendirme)",
     "sold": "● Bu hafta {{n}} adet satıldı",
     "relatedKicker": "Özenle seçildi",
     "relatedTitle": "Kitaplığınızı tamamlayın"
   },
   "specs": {
+    "author": "Yazar",
     "publisher": "Yayınevi",
     "editing": "Tahkik",
     "volumes": "Cilt",

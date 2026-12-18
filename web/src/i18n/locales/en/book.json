@@ -3,6 +3,7 @@
     "loading": "Loading the book…",
     "by": "By",
     "editedBy": "Edited by",
+    "moreByAuthor": "More by {{author}}",
     "reviews_one": "({{n}} review)",
     "reviews_other": "({{n}} reviews)",
     "sold_one": "● {{n}} copy sold this week",
@@ -11,6 +12,7 @@
     "relatedTitle": "To complete your library"
   },
   "specs": {
+    "author": "Author",
     "publisher": "Publisher",
     "editing": "Edited by",
     "volumes": "Volumes",

@@ -21,6 +21,7 @@ const languageName = (code: string): string => {
 export function BookSpecs({ book }: { book: PublicBook }) {
   const { t } = useTranslation('book', { keyPrefix: 'specs' });
   const cells = [
+    { label: t('author'), value: book.author },
     { label: t('publisher'), value: book.publisher ?? '—' },
     {
       label: t('editing'),

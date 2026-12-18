@@ -44,20 +44,45 @@
   font-size: 16px;
 }
 
-.people {
-  margin-block-start: 10px;
-  color: var(--gray);
-  font-size: 14.5px;
+.author {
+  margin-block-start: 12px;
+  font-size: 15px;
+  line-height: 1.5;
 }
 
-.people b {
+.authorLabel {
+  color: var(--gray);
+}
+
+/* The author is what readers look for first: largest name on the page after the title. */
+.authorLink {
   color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.authorLink:hover {
+  color: var(--red2);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.editors {
+  margin-block-start: 4px;
+  color: var(--gray);
+  font-size: 13.5px;
 }
 
 .personLink {
-  color: var(--red2);
+  color: var(--ink3);
   text-decoration: underline dotted;
   text-underline-offset: 4px;
+}
+
+.personLink:hover {
+  color: var(--red2);
 }
 
 .signals {

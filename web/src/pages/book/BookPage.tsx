@@ -50,23 +50,30 @@ function BookHeading({ book, t }: { book: PublicBook; t: TFunction<'book', 'page
         <OriginalTitle title={book.title} original={book.originalTitle} />
       </h1>
       {book.subtitle && <p className={styles.subtitle}>{book.subtitle}</p>}
-      <p className={styles.people}>
-        {t('by')} <b>{book.author}</b>
-        {book.muhaqqiqs.length > 0 && (
-          <>
-            {' · '}
-            {t('editedBy')}{' '}
-            {book.muhaqqiqs.map((muhaqqiq, index) => (
-              <span key={muhaqqiq.id}>
-                {index > 0 && LIST_SEPARATOR}
-                <Link to={paths.muhaqqiq(muhaqqiq.slug)} className={styles.personLink}>
-                  {muhaqqiq.name}
-                </Link>
-              </span>
-            ))}
-          </>
-        )}
+      {/* The author first and largest; the muhaqqiqs under it, quieter. */}
+      <p className={styles.author}>
+        <span className={styles.authorLabel}>{t('by')}</span>{' '}
+        <Link
+          to={`${paths.search}?q=${encodeURIComponent(book.author)}`}
+          className={styles.authorLink}
+          title={t('moreByAuthor', { author: book.author })}
+        >
+          {book.author}
+        </Link>
       </p>
+      {book.muhaqqiqs.length > 0 && (
+        <p className={styles.editors}>
+          {t('editedBy')}{' '}
+          {book.muhaqqiqs.map((muhaqqiq, index) => (
+            <span key={muhaqqiq.id}>
+              {index > 0 && LIST_SEPARATOR}
+              <Link to={paths.muhaqqiq(muhaqqiq.slug)} className={styles.personLink}>
+                {muhaqqiq.name}
+              </Link>
+            </span>
+          ))}
+        </p>
+      )}
       <p className={styles.signals}>
         {book.averageRating !== null && book.reviewCount > 0 && (
           <a href="#reviews" className={styles.rating}>

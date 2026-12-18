@@ -178,7 +178,8 @@ public sealed class SearchCatalogQueryHandler(
             return null;
         }
 
-        return items.FirstOrDefault(item => slugOf(item) == slug);
+        // Equals, not ==: == on the value object compared references (always false).
+        return items.FirstOrDefault(item => slugOf(item).Equals(slug));
     }
 
     private static CatalogFacetsDto BuildFacets(

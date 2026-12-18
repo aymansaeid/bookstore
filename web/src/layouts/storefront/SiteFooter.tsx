@@ -4,6 +4,7 @@ import { legalSlugs } from '@/app/legal';
 import { searchUrl } from '@/app/navigation';
 import { paths } from '@/app/paths';
 import { storeInfo } from '@/app/storeInfo';
+import { useCategories } from '@/features/catalog/queries';
 import { cx } from '@/shared/lib/cx';
 import { formatYear } from '@/shared/lib/format';
 import { Logo } from '@/shared/ui/Logo/Logo';
@@ -69,6 +70,34 @@ function LinkList({ links }: { links: FooterLink[] }) {
   );
 }
 
+/**
+ * The library's real top-level categories, linking to their pages. The fixed
+ * search links stay only while the list loads or if it can't be loaded: their
+ * names didn't always match a category, so they could lead nowhere.
+ */
+function CategoryLinks() {
+  const { t } = useTranslation(undefined, { keyPrefix: 'footer' });
+  const categories = useCategories();
+  const live = (categories.data ?? []).filter((category) => category.bookCount > 0).slice(0, 6);
+  if (live.length === 0) return <LinkList links={libraryLinks} />;
+  return (
+    <ul>
+      {live.map((category) => (
+        <li key={category.id}>
+          <Link to={paths.category(category.slug)} className={styles.link}>
+            {category.name}
+          </Link>
+        </li>
+      ))}
+      <li>
+        <Link to={paths.search} className={styles.link}>
+          {t('allCategories')}
+        </Link>
+      </li>
+    </ul>
+  );
+}
+
 export function SiteFooter() {
   const { t } = useTranslation(undefined, { keyPrefix: 'footer' });
   return (
@@ -99,7 +128,7 @@ export function SiteFooter() {
             </div>
 
             <FooterSection title={t('library')}>
-              <LinkList links={libraryLinks} />
+              <CategoryLinks />
             </FooterSection>
             <FooterSection title={t('smartTools')}>
               <LinkList links={smartTools} />
@@ -127,7 +156,7 @@ export function SiteFooter() {
               </ul>
               {/* Spec: web-only product, so no app-store badges. */}
               <ul className={styles.webBadges}>
-             <li className={styles.webBadge}>
+                <li className={styles.webBadge}>
                   <small>{t('onYourPhone')}</small>
                   <span dir="ltr">{storeInfo.domain}</span>
                 </li>
@@ -139,10 +168,10 @@ export function SiteFooter() {
             </FooterSection>
           </div>
 
-     <div className={styles.bottom}>
-              <p>{t('copyright', { year: formatYear(new Date().getFullYear()) })}</p>
-              <LanguageSwitcher variant="inline" />
-              <ul className={styles.pay} aria-label={t('payments')} lang="en" dir="ltr">
+          <div className={styles.bottom}>
+            <p>{t('copyright', { year: formatYear(new Date().getFullYear()) })}</p>
+            <LanguageSwitcher variant="inline" />
+            <ul className={styles.pay} aria-label={t('payments')} lang="en" dir="ltr">
               {paymentBadges.map((name) => (
                 <li key={name}>{name}</li>
               ))}

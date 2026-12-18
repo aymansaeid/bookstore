@@ -40,7 +40,9 @@ public sealed class GetCategoryBySlugQueryHandler(
         try
         {
             var slug = Domain.Books.Slug.Create(query.Slug);
-            match = categories.FirstOrDefault(c => c.Slug == slug);
+            // Equals, not ==: Slug is a value object without operator overloads,
+            // so == compared references and no category was ever found.
+            match = categories.FirstOrDefault(c => c.Slug.Equals(slug));
         }
         catch (ArgumentException)
         {
