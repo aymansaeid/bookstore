@@ -2,9 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link, Navigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 
-import { STORE_COUNTRY, UI_LANGUAGE } from '@/app/locale';
+import { STORE_COUNTRY, UI_DIRECTION, UI_LANGUAGE } from '@/app/locale';
 import { paths } from '@/app/paths';
 import type { SavedAddress } from '@/features/addresses/api';
 import { useSavedAddresses } from '@/features/addresses/queries';
@@ -14,7 +14,14 @@ import { useCartStore } from '@/features/cart/cartStore';
 import { useCheckoutStore } from '@/features/checkout/checkoutStore';
 import { CheckoutClosedNotice } from '@/features/checkout/components/CheckoutClosedNotice';
 import { CheckoutSteps } from '@/features/checkout/components/CheckoutSteps';
+import { ConfirmOrderSheet } from '@/features/checkout/components/ConfirmOrderSheet';
 import { LegalDocumentsDialog } from '@/features/checkout/components/LegalDocumentsDialog';
+import {
+  OrderReview,
+  type ReviewDelivery,
+  type ReviewSection,
+} from '@/features/checkout/components/OrderReview';
+import { PaymentChoice } from '@/features/checkout/components/PaymentChoice';
 import { QuoteTotals } from '@/features/checkout/components/QuoteTotals';
 import { SavedAddressPicker } from '@/features/checkout/components/SavedAddressPicker';
 import { CountrySelect, ShippingOptions } from '@/features/checkout/components/ShippingChoice';
@@ -24,7 +31,7 @@ import {
   checkoutResolver,
   GIFT_MESSAGE_MAX,
 } from '@/features/checkout/schema';
-import { PICKUP_METHOD } from '@/features/checkout/shipping';
+import { PICKUP_METHOD, shippingOptionName } from '@/features/checkout/shipping';
 import type {
   CheckoutRequest,
   LegalDocumentType,
@@ -32,15 +39,18 @@ import type {
 } from '@/features/checkout/types';
 import { quoteKeys, useQuote } from '@/features/checkout/useQuote';
 import { useQuoteSelfHeal } from '@/features/checkout/useQuoteSelfHeal';
+import { paymentMethodKeys, usePaymentMethods } from '@/features/checkout/usePaymentMethods';
 import { storeKeys, useStoreConfig } from '@/features/store/queries';
 import { i18n } from '@/i18n';
 import { ApiError } from '@/shared/api/ApiError';
+import type { ManualPaymentMethod, OrderChannel } from '@/shared/api/enums';
 import { codeMessage, errorMessage } from '@/shared/api/errorMessages';
 import { serverFieldErrors } from '@/shared/api/formErrors';
 import { cx } from '@/shared/lib/cx';
 import { formatCount, formatMoney } from '@/shared/lib/format';
 import { buttonClass } from '@/shared/ui/Button/buttonClass';
 import { DocumentTitle } from '@/shared/ui/DocumentTitle';
+import { ForwardArrow } from '@/shared/ui/ForwardArrow/ForwardArrow';
 import { Checkbox, FormAlert, TextAreaField, TextField } from '@/shared/ui/form/Field';
 import { Icon } from '@/shared/ui/Icon/Icon';
 import { toast } from '@/shared/ui/toast/toastStore';
@@ -66,6 +76,24 @@ const SELF_HEALED = new Set([
   'Checkout.ShippingMethodUnavailable',
   'Checkout.GiftWrapUnavailable',
 ]);
+
+/**
+ * Failures worth retrying from the review with the same Idempotency-Key: the
+ * order may or may not exist yet, and the same key returns it either way.
+ */
+const RETRY_IN_REVIEW = new Set(['Network', 'RateLimited']);
+
+/** The numbered cards, so «تعديل» in the review lands on the right one. */
+const SECTION_CARD: Record<ReviewSection, number> = { address: 1, shipping: 2, payment: 3 };
+
+const scrollToCard = (number: number) => {
+  // After React has shown the form again.
+  window.setTimeout(() => {
+    document
+      .getElementById(`checkout-card-${String(number)}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 0);
+};
 
 const FORM_FIELDS = new Set<keyof CheckoutValues>([
   'email',
@@ -107,6 +135,7 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
   const { t } = useTranslation('checkout', { keyPrefix: 'checkout' });
   const guest = customer === null;
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const config = useStoreConfig();
   const addresses = useSavedAddresses();
 
@@ -118,6 +147,8 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
   const setGiftWrap = useCartStore((state) => state.setGiftWrap);
   const addressChoice = useCheckoutStore((state) => state.addressChoice);
   const setAddressChoice = useCheckoutStore((state) => state.setAddressChoice);
+  const chosenMethod = useCheckoutStore((state) => state.paymentMethod);
+  const setPaymentMethod = useCheckoutStore((state) => state.setPaymentMethod);
 
   const savedAddresses: SavedAddress[] = guest ? [] : (addresses.data ?? []);
   const selectedAddress =
@@ -130,13 +161,40 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
   const data = quote.data;
   useQuoteSelfHeal(quote);
 
+  // API §5d: asked again when the country or the total changes.
+  const payments = usePaymentMethods(
+    selectedAddress?.countryCode ?? countryCode,
+    data?.total ?? null,
+  );
+  const methods = payments.data;
+  // A choice that became unavailable (new country or total) counts as no choice.
+  const method: ManualPaymentMethod | null =
+    chosenMethod !== null &&
+    methods?.methods.some((option) => option.method === chosenMethod && option.available)
+      ? chosenMethod
+      : null;
+  const holdHours = methods?.transferHoldHours ?? 48;
+
   const [accepted, setAccepted] = useState(false);
   const [termsError, setTermsError] = useState(false);
+  const [methodError, setMethodError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [redirecting, setRedirecting] = useState(false);
   const [previewRequest, setPreviewRequest] = useState<LegalPreviewRequest | null>(null);
   const [documentTab, setDocumentTab] = useState<LegalDocumentType>('PreInformationForm');
   const dialogRef = useRef<HTMLDialogElement>(null);
+
+  // The confirmation (API §5d): review → checkbox → «هل أنت متأكد؟» → send.
+  const [review, setReview] = useState<{ values: CheckoutValues; channel: OrderChannel } | null>(
+    null,
+  );
+  /** The total the checkbox was ticked for: a new total unticks it by itself. */
+  const [agreedTotal, setAgreedTotal] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [sending, setSending] = useState(false);
+  /** Two taps in the same instant send one request (the same key would return the same order anyway). */
+  const inFlight = useRef(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   // Rules are read from the stores when validation runs (see checkoutResolver).
   const resolver = useMemo(
@@ -208,7 +266,13 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
     if (address) setCountry(address.countryCode);
   };
 
-  const buildRequest = (values: CheckoutValues, termsVersion: string): CheckoutRequest => {
+  const buildRequest = (
+    values: CheckoutValues,
+    termsVersion: string,
+    paymentMethod: ManualPaymentMethod,
+    channel: OrderChannel,
+    confirmedTotal: number,
+  ): CheckoutRequest => {
     const cart = useCartStore.getState();
     const optional = (value: string) => (value === '' ? null : value);
     return {
@@ -235,74 +299,164 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
       giftMessage: cart.giftWrap ? optional(values.giftMessage) : null,
       language: UI_LANGUAGE,
       readingPathId: cart.readingPathId,
+      paymentMethod,
+      channel,
+      confirmOrder: true,
+      confirmedTotal,
     };
   };
 
-  const handleError = (error: unknown) => {
-    if (error instanceof ApiError) {
-      if (REQUOTE.has(error.code)) void queryClient.invalidateQueries({ queryKey: quoteKeys.all });
-      switch (error.code) {
-        case 'Checkout.TermsUnavailable':
-          // Published or withdrawn since the page loaded: reload termsAvailable.
-          void queryClient.invalidateQueries({ queryKey: storeKeys.config(UI_LANGUAGE) });
-          break;
-        case 'Checkout.TermsOutdated':
-          setAccepted(false);
-          void queryClient.invalidateQueries({ queryKey: storeKeys.config(UI_LANGUAGE) });
-          break;
-        case 'Checkout.CouponInvalid':
-          useCartStore.getState().setCoupon(null);
-          break;
-        case 'Checkout.SavedAddressNotFound':
-          setAddressChoice(null);
-          void queryClient.invalidateQueries({ queryKey: ['me', 'addresses'] });
-          break;
-        case 'Checkout.CustomerNotFound':
-          endSessionLocally();
-          break;
-        case 'Validation': {
-          let mapped = false;
-          for (const [path, message] of Object.entries(serverFieldErrors(error))) {
-            const name = formField(path);
-            if (name) {
-              setError(name, { message }, { shouldFocus: !mapped });
-              mapped = true;
-            }
+  /**
+   * Side effects of a checkout error (re-quote, drop a dead coupon, re-ask the
+   * terms…). Returns true when the error was a form field, already shown there.
+   */
+  const applyError = (error: unknown): boolean => {
+    if (!(error instanceof ApiError)) return false;
+    if (REQUOTE.has(error.code)) void queryClient.invalidateQueries({ queryKey: quoteKeys.all });
+    switch (error.code) {
+      case 'Checkout.TermsUnavailable':
+        // Published or withdrawn since the page loaded: reload termsAvailable.
+        void queryClient.invalidateQueries({ queryKey: storeKeys.config(UI_LANGUAGE) });
+        break;
+      case 'Checkout.TermsOutdated':
+        setAccepted(false);
+        void queryClient.invalidateQueries({ queryKey: storeKeys.config(UI_LANGUAGE) });
+        break;
+      case 'Checkout.CouponInvalid':
+        useCartStore.getState().setCoupon(null);
+        break;
+      case 'Checkout.SavedAddressNotFound':
+        setAddressChoice(null);
+        void queryClient.invalidateQueries({ queryKey: ['me', 'addresses'] });
+        break;
+      case 'Checkout.CustomerNotFound':
+        endSessionLocally();
+        break;
+      case 'Validation': {
+        let mapped = false;
+        for (const [path, message] of Object.entries(serverFieldErrors(error))) {
+          const name = formField(path);
+          if (name) {
+            setError(name, { message }, { shouldFocus: !mapped });
+            mapped = true;
           }
-          if (mapped) return;
-          break;
         }
+        return mapped;
       }
     }
-    const message = errorMessage(error);
-    setSubmitError(message);
-    toast.error(message);
+    return false;
   };
 
-  const onValid = async (values: CheckoutValues) => {
+  /** Back from the review to the form, showing why. */
+  const backToForm = (message: string | null, card?: number) => {
+    setConfirming(false);
+    setReview(null);
+    setAgreedTotal(null);
+    setReviewError(null);
+    setSubmitError(message);
+    if (message) toast.error(message);
+    if (card) scrollToCard(card);
+  };
+
+  const handleOrderError = (error: unknown) => {
+    setConfirming(false);
+    const code = error instanceof ApiError ? error.code : 'Network';
+
+    if (code === 'Checkout.TotalChanged') {
+      // Re-quote, show the new total, confirm again with a new key (API §5d).
+      useCheckoutStore.getState().clearAttempt();
+      setAgreedTotal(null);
+      void queryClient.invalidateQueries({ queryKey: quoteKeys.all });
+      const message = t('totalChanged');
+      setReviewError(message);
+      toast.error(message);
+      return;
+    }
+    if (code === 'Checkout.PaymentMethodUnavailable') {
+      void queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all });
+      setPaymentMethod(null);
+      setMethodError(errorMessage(error));
+      backToForm(null, SECTION_CARD.payment);
+      return;
+    }
+    if (
+      RETRY_IN_REVIEW.has(code) ||
+      (error instanceof ApiError && error.status >= 500) ||
+      !(error instanceof ApiError)
+    ) {
+      // Try again from here: the same key returns the same order if it was made.
+      const message = errorMessage(error);
+      setReviewError(message);
+      toast.error(message);
+      return;
+    }
+    const mapped = applyError(error);
+    backToForm(mapped ? null : errorMessage(error), mapped ? SECTION_CARD.address : undefined);
+  };
+
+  /** «مراجعة الطلب» or «اطلب عبر واتساب»: check everything, then show the review. */
+  const toReview = (channel: OrderChannel) => (values: CheckoutValues) => {
     setSubmitError(null);
+    let ok = true;
     if (!accepted) {
       setTermsError(true);
       toast.error(i18n.t('checkout.termsRequired', { ns: 'checkout' }));
-      return;
+      ok = false;
     }
-    const termsVersion = config.data?.termsVersion;
-    if (!termsVersion || !data?.canCheckout || !quote.isCurrent) return;
-
-    try {
-      const response = await placeOrder(buildRequest(values, termsVersion));
-      setRedirecting(true);
-      if (!redirectToPayment(response.checkoutUrl)) {
-        setRedirecting(false);
-        handleError(new Error('Invalid checkout URL'));
-      }
-    } catch (error) {
-      handleError(error);
+    if (method === null) {
+      setMethodError(t('chooseMethod'));
+      if (ok) scrollToCard(SECTION_CARD.payment);
+      ok = false;
     }
+    if (!ok || !canContinue) return;
+    setMethodError(null);
+    setReviewError(null);
+    setAgreedTotal(null);
+    setReview({ values, channel });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const onInvalid = () => {
     if (!accepted) setTermsError(true);
+    if (method === null) setMethodError(t('chooseMethod'));
+  };
+
+  const startReview = (channel: OrderChannel) => {
+    void handleSubmit(toReview(channel), onInvalid)();
+  };
+
+  /** «نعم، أكّد الطلب»: the only place an order is sent. */
+  const sendOrder = async () => {
+    const termsVersion = config.data?.termsVersion;
+    if (!review || !method || !data || !quote.isCurrent || !termsVersion) return;
+    if (agreedTotal !== data.total || inFlight.current) return;
+    inFlight.current = true;
+    setSending(true);
+    setReviewError(null);
+    try {
+      const response = await placeOrder(
+        buildRequest(review.values, termsVersion, method, review.channel, data.total),
+      );
+      if (response.payment) {
+        // Manual order placed: the success page shows the IBAN or the COD note.
+        void navigate(
+          `${paths.checkoutSuccess}?${new URLSearchParams({ order: response.orderNumber }).toString()}`,
+          { replace: true },
+        );
+        return;
+      }
+      // Card flow (off for now, kept for when the gateway returns).
+      setRedirecting(true);
+      if (!redirectToPayment(response.checkoutUrl)) {
+        setRedirecting(false);
+        handleOrderError(new Error('Invalid checkout response'));
+      }
+    } catch (error) {
+      handleOrderError(error);
+    } finally {
+      inFlight.current = false;
+      setSending(false);
+    }
   };
 
   const openDocument = (type: LegalDocumentType) => {
@@ -342,30 +496,137 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
 
   const problems = (data?.problems ?? []).filter((problem) => !SELF_HEALED.has(problem.code));
   const quantities = new Map(lines.map((line) => [line.bookId, line.quantity]));
-  const busy = isSubmitting || redirecting;
+  const busy = isSubmitting || redirecting || sending;
   // Turkish checkout stays closed until the Turkish legal texts are published (API §2b).
   const termsClosed = config.data?.termsAvailable === false;
-  const canPay =
+  const canContinue =
     data !== undefined &&
     data.canCheckout &&
     quote.isCurrent &&
     config.data !== undefined &&
     !termsClosed;
-  const payLabel = redirecting
-    ? t('redirecting')
-    : data
-      ? t('payAmount', { amount: formatMoney(data.total, data.currency) })
-      : t('pay');
+  const whatsAppOrdering = methods?.whatsAppOrdering === true;
+  // Card returns with the gateway: its note shows only when the API lists it again.
+  const cardListed = methods?.methods.some((option) => option.method === 'Card') === true;
   const showAddressForm = guest || selectedAddress === null;
   const addressesLoading = !guest && addresses.isPending;
+  const selectedShipping = data?.shippingOptions.find(
+    (option) => option.code === data.selectedShippingMethod,
+  );
 
+  // ───────── Step 3 «التأكيد»: the review, the checkbox and the confirm sheet ─────────
+  if (review && data && method) {
+    const values = review.values;
+    const delivery: ReviewDelivery = {
+      email: guest ? values.email : customer.email,
+      recipientName: selectedAddress?.recipientName ?? values.recipientName,
+      phone: selectedAddress?.phone ?? values.phone,
+      addressLines: selectedAddress
+        ? [
+            selectedAddress.line1,
+            selectedAddress.line2 ?? '',
+            [selectedAddress.city, selectedAddress.stateOrProvince].filter(Boolean).join('، '),
+            selectedAddress.postalCode,
+          ].filter((text) => text !== '')
+        : [
+            values.line1,
+            values.line2,
+            [values.city, values.stateOrProvince].filter(Boolean).join('، '),
+            values.postalCode,
+          ].filter((text) => text !== ''),
+      countryCode: selectedAddress?.countryCode ?? countryCode,
+      pickup,
+      shippingLabel: selectedShipping
+        ? `${shippingOptionName(selectedShipping)} · ${
+            selectedShipping.isFree
+              ? i18n.t('shipping.free', { ns: 'checkout' })
+              : formatMoney(selectedShipping.price, data.currency)
+          }`
+        : '—',
+      giftMessage: giftWrap ? values.giftMessage.trim() : null,
+    };
+
+    return (
+      <div className={cx('wrap', styles.page)}>
+        <DocumentTitle title={t('reviewTitle')} />
+        <header className={styles.header}>
+          <h1 className={styles.title}>{t('reviewTitle')}</h1>
+          <CheckoutSteps current="done" />
+        </header>
+
+        {problems.length > 0 && (
+          <div className={styles.problems} role="alert">
+            {problems.map((problem) => (
+              <p key={problem.code}>{codeMessage(problem.code)}</p>
+            ))}
+            <Link to={paths.cart} className={buttonClass('ghost', 'sm')}>
+              {t('editCart')}
+            </Link>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className={styles.back}
+          disabled={sending}
+          onClick={() => {
+            backToForm(null);
+          }}
+        >
+          <Icon name={UI_DIRECTION === 'rtl' ? 'arrowr' : 'arrow'} size={18} /> {t('backToDetails')}
+        </button>
+
+        <OrderReview
+          quote={data}
+          stale={!quote.isCurrent}
+          quantities={quantities}
+          delivery={delivery}
+          method={method}
+          transferHoldHours={holdHours}
+          channel={review.channel}
+          agreed={agreedTotal === data.total}
+          onAgree={(agreed) => {
+            setAgreedTotal(agreed ? data.total : null);
+            if (agreed) setReviewError(null);
+          }}
+          onEdit={(section) => {
+            backToForm(null, SECTION_CARD[section]);
+          }}
+          onConfirm={() => {
+            if (agreedTotal === data.total && quote.isCurrent) setConfirming(true);
+          }}
+          error={reviewError}
+          busy={sending || redirecting}
+        />
+
+        {confirming && (
+          <ConfirmOrderSheet
+            total={formatMoney(data.total, data.currency)}
+            method={method}
+            channel={review.channel}
+            transferHoldHours={holdHours}
+            submitting={sending || redirecting}
+            onConfirm={() => {
+              void sendOrder();
+            }}
+            onClose={() => {
+              setConfirming(false);
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // ───────── Steps 1–2: address, shipping, payment method ─────────
   return (
     <form
       id="checkout-form"
       className={cx('wrap', styles.page)}
       noValidate
       onSubmit={(event) => {
-        void handleSubmit(onValid, onInvalid)(event);
+        event.preventDefault();
+        startReview('Website');
       }}
     >
       <DocumentTitle title={t('title')} />
@@ -452,6 +713,7 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
                   inputMode="tel"
                   autoComplete="tel"
                   placeholder="+90 5xx xxx xx xx"
+                  hint={t('phoneHint')}
                   error={errors.phone?.message}
                   {...register('phone')}
                 />
@@ -557,21 +819,36 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
           </Card>
 
           <Card number={3} title={t('payment')}>
-            <div className={styles.payment}>
-              <span className={styles.paymentIcon} aria-hidden="true">
-                <Icon name="lock" size={22} />
-              </span>
-              <div>
-                <p className={styles.paymentTitle}>{t('paymentTitle')}</p>
-                <p className={styles.note}>{t('paymentText')}</p>
-                {config.data && (
-                  <p className={styles.note}>
-                    {t('hold', { n: formatCount(config.data.checkoutSessionMinutes) })}
-                  </p>
-                )}
-                {config.data?.isTestMode && <p className={styles.testMode}>{t('testMode')}</p>}
+            <PaymentChoice
+              methods={methods}
+              loading={payments.isPending}
+              selected={method}
+              onSelect={(value) => {
+                setPaymentMethod(value);
+                setMethodError(null);
+                // A new choice always goes through the review again.
+                setReview(null);
+              }}
+              error={methodError}
+            />
+            {cardListed && (
+              // The card flow (API §5), hidden while the gateway is off.
+              <div className={styles.payment}>
+                <span className={styles.paymentIcon} aria-hidden="true">
+                  <Icon name="lock" size={22} />
+                </span>
+                <div>
+                  <p className={styles.paymentTitle}>{t('paymentTitle')}</p>
+                  <p className={styles.note}>{t('paymentText')}</p>
+                  {config.data && (
+                    <p className={styles.note}>
+                      {t('hold', { n: formatCount(config.data.checkoutSessionMinutes) })}
+                    </p>
+                  )}
+                  {config.data?.isTestMode && <p className={styles.testMode}>{t('testMode')}</p>}
+                </div>
               </div>
-            </div>
+            )}
           </Card>
         </div>
 
@@ -662,12 +939,24 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
           <button
             type="submit"
             className={buttonClass('red', 'md', styles.pay)}
-            disabled={!canPay || busy}
+            disabled={!canContinue || busy}
           >
-            <Icon name="lock" /> {payLabel}
+            {t('review')} <ForwardArrow />
           </button>
+          {whatsAppOrdering && (
+            <button
+              type="button"
+              className={buttonClass('ghost', 'md', cx(styles.pay, styles.whatsApp))}
+              disabled={!canContinue || busy}
+              onClick={() => {
+                startReview('WhatsApp');
+              }}
+            >
+              <Icon name="whatsapp" /> {t('orderWhatsApp')}
+            </button>
+          )}
           <p className={styles.secure}>
-            <Icon name="shield" size={16} /> {t('secure')}
+            <Icon name="shield" size={16} /> {t('noPaymentYet')}
           </p>
         </aside>
       </div>
@@ -678,8 +967,12 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
             <p className={styles.mobileLabel}>{i18n.t('cart.total', { ns: 'checkout' })}</p>
             <p className={styles.mobileTotal}>{formatMoney(data.total, data.currency)}</p>
           </div>
-          <button type="submit" className={buttonClass('red', 'sm')} disabled={!canPay || busy}>
-            <Icon name="lock" size={16} /> {redirecting ? t('redirectingShort') : t('pay')}
+          <button
+            type="submit"
+            className={buttonClass('red', 'sm')}
+            disabled={!canContinue || busy}
+          >
+            {t('review')}
           </button>
         </div>
       )}

@@ -7,7 +7,13 @@
     "Delivered": "Siparişiniz teslim edildi. Faydalı okumalar dileriz.",
     "Cancelled": "Bu sipariş iptal edildi. Ödendiyse tutar kartınıza iade edildi.",
     "Expired": "Ödeme süresi dolduğu için sipariş iptal edildi; hiçbir ücret çekilmedi.",
-    "Refunded": "Sipariş iade edildi ve tutarın tamamı geri ödendi."
+    "Refunded": "Sipariş iade edildi ve tutarın tamamı geri ödendi.",
+    "AwaitingConfirmation": "Siparişinizi göndermeden önce onaylamak için yakında sizi arayacağız.",
+    "Confirmed": "Siparişiniz onaylandı ve hazırlanıyor. Ödemeyi kapıda yapacaksınız.",
+    "PendingTransfer": "Havalenizi bekliyoruz. Tutarı son tarihten önce gönderin ve açıklamaya sipariş numarasını yazın.",
+    "CancelledTransfer": "Bu sipariş iptal edildi. Havale yaptıysanız tutarı size elle iade ederiz.",
+    "CancelledCod": "Bu sipariş iptal edildi.",
+    "ExpiredTransfer": "Havale son tarihe kadar ulaşmadığı için sipariş otomatik olarak iptal edildi."
   },
   "details": {
     "trackingNumber": "Takip numarası",
@@ -53,7 +59,9 @@
     "noteHint": "En fazla {{n}} karakter.",
     "cancelling": "İptal ediliyor…",
     "confirm": "İptali onayla",
-    "back": "Vazgeç"
+    "back": "Vazgeç",
+    "refundManual": " Havale yaptıysanız tutarı size elle iade ederiz.",
+    "doneManual": "Sipariş iptal edildi. Havale ettiğiniz tutarı size iade edeceğiz."
   },
   "documents": {
     "title": "Sipariş belgeleri",
@@ -123,5 +131,21 @@
     "withdrawYes": "Evet, geri çek",
     "no": "Hayır",
     "withdraw": "İade talebini geri çek"
+  },
+  "payment": {
+    "copyFailed": "Kopyalanamadı, lütfen elle kopyalayın.",
+    "timeLeft": "{{h}} sa {{m}} dk kaldı",
+    "transferTitle": "Havale / EFT bilgileri",
+    "amount": "Havale edilecek tutar",
+    "holder": "Hesap sahibi",
+    "bank": "Banka",
+    "copyIban": "IBAN'ı kopyala",
+    "ibanCopied": "IBAN kopyalandı.",
+    "writeNumber": "Havale açıklamasına sipariş numarası <b>{{number}}</b> yazın.",
+    "deadline": "Son havale tarihi: {{date}} (İstanbul saati)",
+    "autoCancel": "Havale bu tarihe kadar ulaşmazsa sipariş otomatik olarak iptal edilir.",
+    "codTitle": "Kapıda ödeme",
+    "codText": "Göndermeden önce siparişi onaylamak için sizi arayacak veya WhatsApp'tan yazacağız. {{total}} tutarını kapıda ödeyeceksiniz.",
+    "codConfirmed": "Siparişiniz onaylandı ve hazırlanıyor. {{total}} tutarını kapıda nakit ödeyeceksiniz."
   }
 }

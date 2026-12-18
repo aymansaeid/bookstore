@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import type { CheckoutRequest, CheckoutResponse } from './types';
+import type { ManualPaymentMethod, OrderChannel } from '@/shared/api/enums';
+
+import type { CheckoutRequest, CheckoutResponse, PaymentInstructions } from './types';
 
 /**
  * Checkout state kept in sessionStorage: it lives for this tab only, survives
@@ -9,6 +11,7 @@ import type { CheckoutRequest, CheckoutResponse } from './types';
  *
  * - draft: what the customer typed, so coming back to /checkout restores it.
  * - addressChoice: a saved address id, 'new', or null (not chosen yet).
+ * - paymentMethod: the customer's own choice; never preselected (API §5d).
  * - attempt: the last checkout request and its Idempotency-Key (API §5), plus
  *   the order it created. The success and cancel pages read it.
  */
@@ -38,17 +41,36 @@ export interface CheckoutAttempt {
   orderNumber: string | null;
   checkoutUrl: string | null;
   expiresAtUtc: string | null;
+  /** Website or WhatsApp: the success page opens WhatsApp for the latter. */
+  channel: OrderChannel;
+  /** Manual orders: the instructions checkout returned (IBAN, deadline, wa.me link). */
+  payment: PaymentInstructions | null;
+  /** Opened once automatically; a refresh doesn't open it again. */
+  whatsAppOpened: boolean;
+  /**
+   * The manual order is placed and the cart emptied. A later checkout with
+   * the very same books is a new order, so a completed attempt's key is never reused.
+   */
+  completed: boolean;
 }
 
 interface CheckoutState {
   draft: CheckoutDraft;
   addressChoice: AddressChoice;
+  paymentMethod: ManualPaymentMethod | null;
   attempt: CheckoutAttempt | null;
   saveDraft: (values: Partial<CheckoutDraft>) => void;
   setAddressChoice: (choice: AddressChoice) => void;
+  setPaymentMethod: (method: ManualPaymentMethod | null) => void;
   /** Same request as last time (and not expired) → same key; otherwise a new one. */
   keyFor: (request: CheckoutRequest) => string;
   recordOrder: (response: CheckoutResponse) => void;
+  /**
+   * A manual order is placed: forget what was typed, keep the attempt (the
+   * success page needs its email, channel and instructions).
+   */
+  completeManualOrder: () => void;
+  markWhatsAppOpened: () => void;
   clearAttempt: () => void;
   /** After the order is paid: forget the draft, the address choice and the attempt. */
   reset: () => void;
@@ -90,6 +112,7 @@ export const useCheckoutStore = create<CheckoutState>()(
     (set, get) => ({
       draft: EMPTY_DRAFT,
       addressChoice: null,
+      paymentMethod: null,
       attempt: null,
 
       saveDraft: (values) => {
@@ -109,10 +132,16 @@ export const useCheckoutStore = create<CheckoutState>()(
         set({ addressChoice });
       },
 
+      setPaymentMethod: (paymentMethod) => {
+        set({ paymentMethod });
+      },
+
       keyFor: (request) => {
         const fingerprint = JSON.stringify(request);
         const current = get().attempt;
-        if (current?.fingerprint === fingerprint && !isExpired(current)) return current.key;
+        if (current?.fingerprint === fingerprint && !isExpired(current) && !current.completed) {
+          return current.key;
+        }
         const key = crypto.randomUUID();
         set({
           attempt: {
@@ -123,6 +152,10 @@ export const useCheckoutStore = create<CheckoutState>()(
             orderNumber: null,
             checkoutUrl: null,
             expiresAtUtc: null,
+            channel: request.channel,
+            payment: null,
+            whatsAppOpened: false,
+            completed: false,
           },
         });
         return key;
@@ -137,8 +170,24 @@ export const useCheckoutStore = create<CheckoutState>()(
             orderNumber: response.orderNumber,
             checkoutUrl: response.checkoutUrl,
             expiresAtUtc: response.expiresAtUtc,
+            payment: response.payment ?? null,
           },
         });
+      },
+
+      completeManualOrder: () => {
+        const current = get().attempt;
+        set({
+          draft: EMPTY_DRAFT,
+          addressChoice: null,
+          paymentMethod: null,
+          attempt: current ? { ...current, completed: true } : null,
+        });
+      },
+
+      markWhatsAppOpened: () => {
+        const current = get().attempt;
+        if (current) set({ attempt: { ...current, whatsAppOpened: true } });
       },
 
       clearAttempt: () => {
@@ -146,22 +195,29 @@ export const useCheckoutStore = create<CheckoutState>()(
       },
 
       reset: () => {
-        set({ draft: EMPTY_DRAFT, addressChoice: null, attempt: null });
+        set({ draft: EMPTY_DRAFT, addressChoice: null, paymentMethod: null, attempt: null });
       },
     }),
     {
       name: CHECKOUT_STORAGE_KEY,
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => sessionStorage),
-      partialize: ({ draft, addressChoice, attempt }) => ({ draft, addressChoice, attempt }),
+      partialize: ({ draft, addressChoice, paymentMethod, attempt }) => ({
+        draft,
+        addressChoice,
+        paymentMethod,
+        attempt,
+      }),
       merge: (persisted, current) => {
         const data = (typeof persisted === 'object' && persisted !== null ? persisted : {}) as {
           draft?: unknown;
           addressChoice?: unknown;
+          paymentMethod?: unknown;
           attempt?: unknown;
         };
         const choice = data.addressChoice;
-        const attempt = data.attempt as CheckoutAttempt | null | undefined;
+        const method = data.paymentMethod;
+        const attempt = data.attempt as Partial<CheckoutAttempt> | null | undefined;
         return {
           ...current,
           draft: sanitizeDraft(data.draft),
@@ -169,9 +225,17 @@ export const useCheckoutStore = create<CheckoutState>()(
             choice === 'new' || (typeof choice === 'number' && Number.isSafeInteger(choice))
               ? choice
               : null,
+          paymentMethod: method === 'BankTransfer' || method === 'CashOnDelivery' ? method : null,
+          // Attempts saved by an older build lack the manual-payment fields: fill them in.
           attempt:
             attempt && typeof attempt.key === 'string' && typeof attempt.fingerprint === 'string'
-              ? attempt
+              ? ({
+                  channel: 'Website',
+                  payment: null,
+                  whatsAppOpened: false,
+                  completed: false,
+                  ...attempt,
+                } as CheckoutAttempt)
               : null,
         };
       },

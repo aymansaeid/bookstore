@@ -120,12 +120,13 @@
     "addToHome": "Ana ekranınıza ekleyin",
     "copyright": "© {{year}} Kitap Efendi. Tüm hakları saklıdır.",
     "payments": "Kabul edilen ödeme yöntemleri"
-  } ,   "checkoutClosed": {
+  },
+  "checkoutClosed": {
     "title": "Türkçe ödeme henüz açılmadı",
     "text": "Bu dildeki yasal metinler henüz yayımlanmadı. Siparişinizi şimdi Arapça olarak tamamlayabilirsiniz.",
     "action": "Arapça devam et"
   },
-    "count": {
+  "count": {
     "countries_one": "1 ülke",
     "countries_other": "{{n}} ülke",
     "volumes_one": "1 cilt",
@@ -141,7 +142,7 @@
     "books_other": "{{n}} kitap",
     "copies_one": "1 nüsha",
     "copies_other": "{{n}} nüsha",
-        "weeks_one": "{{n}} hafta",
+    "weeks_one": "{{n}} hafta",
     "weeks_other": "{{n}} hafta",
     "months_one": "{{n}} ay",
     "months_other": "{{n}} ay",
@@ -150,15 +151,43 @@
     "readers_one": "{{n}} okur",
     "readers_other": "{{n}} okur"
   },
-    "enums": {
-    "orderStatus": { "PendingPayment": "Ödeme bekleniyor", "Paid": "Hazırlanıyor", "Shipped": "Kargoya verildi", "Delivered": "Teslim edildi", "Cancelled": "İptal edildi", "Expired": "Ödeme süresi doldu", "Refunded": "İade edildi" },
-    "returnStatus": { "Requested": "Onay bekleniyor", "Approved": "Onaylandı", "Completed": "Ücret iade edildi", "Rejected": "Reddedildi", "CancelledByCustomer": "İptal edildi" },
+  "enums": {
+    "orderStatus": {
+      "PendingPayment": "Ödeme bekleniyor",
+      "Paid": "Hazırlanıyor",
+      "Shipped": "Kargoya verildi",
+      "Delivered": "Teslim edildi",
+      "Cancelled": "İptal edildi",
+      "Expired": "Ödeme süresi doldu",
+      "Refunded": "İade edildi",
+      "AwaitingConfirmation": "Mağaza onayı bekleniyor",
+      "Confirmed": "Onaylandı, hazırlanıyor",
+      "PendingTransfer": "Havale bekleniyor"
+    },
+    "returnStatus": {
+      "Requested": "Onay bekleniyor",
+      "Approved": "Onaylandı",
+      "Completed": "Ücret iade edildi",
+      "Rejected": "Reddedildi",
+      "CancelledByCustomer": "İptal edildi"
+    },
     "format": { "Paperback": "Karton kapak", "Hardcover": "Ciltli", "BoxSet": "Kutulu set" },
     "level": { "Beginner": "Başlangıç", "Intermediate": "Orta", "Specialist": "İleri" },
     "badge": { "New": "Yeni", "Deluxe": "Lüks baskı", "Bestseller": "Çok satan" },
-    "returnReason": { "ChangedMind": "Fikrimi değiştirdim", "ArrivedDamaged": "Kitap hasarlı geldi", "WrongItem": "Sipariş ettiğimden farklı bir kitap geldi", "Other": "Başka bir sebep" },
-    "cancelReason": { "ChangedMind": "Fikrimi değiştirdim", "OrderedByMistake": "Yanlışlıkla sipariş verdim", "FoundBetterPrice": "Daha uygun fiyat buldum", "DeliveryTooSlow": "Teslimat çok yavaş", "Other": "Başka bir sebep" },
-      "readingStatus": {
+    "returnReason": {
+      "ChangedMind": "Fikrimi değiştirdim",
+      "ArrivedDamaged": "Kitap hasarlı geldi",
+      "WrongItem": "Sipariş ettiğimden farklı bir kitap geldi",
+      "Other": "Başka bir sebep"
+    },
+    "cancelReason": {
+      "ChangedMind": "Fikrimi değiştirdim",
+      "OrderedByMistake": "Yanlışlıkla sipariş verdim",
+      "FoundBetterPrice": "Daha uygun fiyat buldum",
+      "DeliveryTooSlow": "Teslimat çok yavaş",
+      "Other": "Başka bir sebep"
+    },
+    "readingStatus": {
       "NotStarted": "Henüz başlamadım",
       "Reading": "Okuyorum",
       "Finished": "Bitirdim"
@@ -167,9 +196,18 @@
       "Purchased": "Kitap Efendi'den satın alındı",
       "OnTheWay": "Size doğru yolda",
       "AddedManually": "Kendiniz eklediniz"
+    },
+    "paymentMethod": {
+      "Card": "Kart",
+      "BankTransfer": "Havale / EFT (IBAN)",
+      "CashOnDelivery": "Kapıda ödeme"
+    },
+    "orderChannel": {
+      "Website": "Web sitesi",
+      "WhatsApp": "WhatsApp"
     }
   },
-    "validation": {
+  "validation": {
     "email": "Geçerli bir e-posta adresi girin",
     "passwordMin": "Şifre en az {{n}} karakter olmalı",
     "passwordMax": "Şifre çok uzun",
@@ -181,7 +219,7 @@
     "interests": "En fazla {{n}} ilgi alanı seçin",
     "mismatch": "Şifreler eşleşmiyor"
   },
-    "errors": {
+  "errors": {
     "Network": "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
     "RateLimited": "Çok fazla deneme yapıldı. Lütfen bir dakika sonra tekrar deneyin.",
     "Validation": "Bazı alanların düzeltilmesi gerekiyor.",
@@ -201,7 +239,9 @@
       "PaymentGatewayFailure": "Ödeme sağlayıcısına ulaşılamadı. Biraz sonra tekrar deneyin.",
       "PathIncomplete": "Yolun bazı kitapları sepetinizde değil.",
       "PathAlreadyOwned": "Bu yolun tüm kitaplarına zaten sahipsiniz.",
-      "PathUnavailable": "Bu yol şu anda kullanılamıyor."
+      "PathUnavailable": "Bu yol şu anda kullanılamıyor.",
+      "PaymentMethodUnavailable": "Bu ödeme yöntemi artık siparişiniz için kullanılamıyor. Başka bir yöntem seçin.",
+      "TotalChanged": "Sipariş tutarınız değişti. Yeni tutarı kontrol edip yeniden onaylayın."
     },
     "Coupon": { "Invalid": "Bu indirim kodu kullanılamıyor." },
     "Order": {
@@ -274,7 +314,7 @@
     "stars": "5 üzerinden {{value}}",
     "seeAll": "Tümünü gör",
     "retry": "Tekrar deneyin",
-      "quantity": "Adet",
+    "quantity": "Adet",
     "increase": "Adedi artır",
     "decrease": "Adedi azalt",
     "showPassword": "Şifreyi göster",
@@ -297,7 +337,7 @@
     "followed": "Bu muhakkiki artık takip ediyorsunuz. Her yeni baskısını size bildireceğiz.",
     "unfollowed": "Muhakkik takibi bırakıldı."
   },
-   "delivery": {
+  "delivery": {
     "on": "{{date}} teslim",
     "between": "{{from}} ile {{to}} arasında teslim"
   }

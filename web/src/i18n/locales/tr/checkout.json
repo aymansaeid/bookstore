@@ -23,7 +23,7 @@
     "shipTo": "Gönderim yeri",
     "giftWrap": "Lüks hediye paketi (+{{fee}})",
     "giftHint": "Hediye notunu ödeme adımında yazabilirsiniz.",
-    "secure": "Ödeme, ödeme altyapısı üzerinden güvenle yapılır; kart bilgilerinizi saklamayız."
+    "secure": "Havale veya kapıda ödeme ile ödersiniz; siparişinizi göndermeden önce onaylarsınız."
   },
   "totals": {
     "subtotal": "Ara toplam",
@@ -122,7 +122,15 @@
     "contract": "Mesafeli satış sözleşmesi",
     "acceptRequired": "Ödemeden önce iki belgeyi de onaylamanız gerekiyor.",
     "secure": "Şifreli bağlantı, güvenli ödeme altyapısı.",
-    "redirectingShort": "Yönlendiriliyor…"
+    "redirectingShort": "Yönlendiriliyor…",
+    "reviewTitle": "Siparişi gözden geçirin",
+    "backToDetails": "Bilgileri düzenlemeye dön",
+    "review": "Siparişi gözden geçir",
+    "orderWhatsApp": "WhatsApp ile sipariş ver",
+    "noPaymentYet": "Şimdi hiçbir ödeme yapmazsınız: siparişinizi gözden geçirip onaylarsınız.",
+    "chooseMethod": "Bir ödeme yöntemi seçin",
+    "totalChanged": "Sipariş tutarınız değişti. Yeni tutarı kontrol edip yeniden onaylayın.",
+    "phoneHint": "Siparişi onaylamak veya teslimatı ayarlamak için bu numaradan sizi ararız."
   },
   "legal": {
     "title": "Sipariş belgeleri",
@@ -161,6 +169,72 @@
     "resume": "Ödemeye dön",
     "redirecting": "Yönlendiriliyor…",
     "editShipping": "Teslimat bilgilerini düzenle",
-    "noChargeInCart": "Hiçbir ücret çekilmedi ve kitaplarınız hâlâ sepette."
+    "noChargeInCart": "Hiçbir ücret çekilmedi ve kitaplarınız hâlâ sepette.",
+    "loading": "Siparişiniz yükleniyor…",
+    "received": "Siparişinizi aldık",
+    "orderNumberLabel": "Sipariş numarası",
+    "copyNumber": "Numarayı kopyala",
+    "numberCopied": "Sipariş numarası kopyalandı.",
+    "copyFailed": "Kopyalanamadı, lütfen elle kopyalayın.",
+    "statusNow": "Sipariş durumu: {{status}}",
+    "whatsAppSend": "Hazır sipariş mesajını bize WhatsApp'tan gönderin. WhatsApp kendiliğinden açılmadıysa düğmeye dokunun.",
+    "sendWhatsApp": "Siparişi WhatsApp ile gönder",
+    "chatWhatsApp": "WhatsApp'tan yazın",
+    "invoiceSent": "Sipariş faturanız <b>{{email}}</b> adresine gönderildi.",
+    "orderedByMistake": "Yanlışlıkla mı sipariş verdiniz?",
+    "cancelOrder": "Siparişi iptal edebilirsiniz",
+    "totalNote": "Sipariş toplamı {{total}}.",
+    "transferExpired": "Havale son tarihe kadar ulaşmadığı için sipariş iptal edildi. İstediğiniz zaman yeniden sipariş verebilirsiniz.",
+    "manualCancelled": "Bu sipariş iptal edildi. Havale yaptıysanız tutarı size iade ederiz."
+  },
+  "payment": {
+    "legend": "Ödeme yöntemi",
+    "loading": "Ödeme yöntemleri yükleniyor",
+    "loadFailed": "Ödeme yöntemleri yüklenemedi. Sayfayı yenileyip tekrar deneyin.",
+    "none": "Bu sipariş için şu anda uygun bir ödeme yöntemi yok.",
+    "transferHint": "Siparişi onayladıktan sonra hesap bilgilerini gönderiyoruz; kitaplarınız {{n}} saat sizin için ayrılır.",
+    "codHint": "Siparişi teslim alırken nakit ödersiniz; göndermeden önce onay için sizi ararız.",
+    "unavailable": {
+      "CountryNotSupported": "Kapıda ödeme yalnızca Türkiye içinde geçerlidir",
+      "OrderTotalTooHigh": "Kapıda ödeme bu tutar için kullanılamaz",
+      "CountryRequired": "Önce teslimat adresini seçin",
+      "Disabled": "Şu anda kullanılamıyor"
+    }
+  },
+  "review": {
+    "title": "Onaylamadan önce siparişinizi kontrol edin",
+    "lead": "Kitapları, adresi ve ödeme yöntemini kontrol edin. Onaylamadan önce her bölümü düzenleyebilirsiniz.",
+    "edit": "Düzenle",
+    "editNamed": "{{section}}: düzenle",
+    "books": "Kitaplar ({{n}})",
+    "quantity": "Adet: {{n}}",
+    "pickup": "Mağazadan teslim alma",
+    "address": "Teslimat adresi",
+    "pickupText": "Siparişinizi İstanbul'daki mağazamızdan teslim alırsınız.",
+    "shipping": "Kargo",
+    "giftWrap": "Hediye paketli",
+    "giftMessage": "Hediye paketli, bu kartla:",
+    "payment": "Ödeme yöntemi",
+    "transferNext": "Onayladıktan sonra banka bilgilerini gösteririz; kitaplarınız {{n}} saat ayrılır.",
+    "codNext": "Göndermeden önce onay için sizi ararız; ödemeyi kapıda nakit yaparsınız.",
+    "whatsAppNext": "Onayladıktan sonra WhatsApp, bize göndermeniz için sipariş bilgilerinizle açılır.",
+    "total": "Toplam",
+    "agreeTransfer": "Siparişimi onaylıyorum ve {{total}} tutarını {{n}} saat içinde havale edeceğim",
+    "agreeCod": "Siparişimi onaylıyorum ve {{total}} tutarını kapıda ödeyeceğim",
+    "agreeHint": "Onay düğmesini etkinleştirmek için yukarıdaki kutuyu işaretleyin.",
+    "confirm": "Siparişi onayla",
+    "confirmWhatsApp": "WhatsApp ile siparişi onayla",
+    "noCharge": "Kartınızdan ücret alınmaz: yalnızca havale veya kapıda ödeme."
+  },
+  "confirm": {
+    "title": "Emin misiniz?",
+    "transferText": "Siparişiniz şimdi oluşturulacak. {{total}} tutarını {{n}} saat içinde havale etmezseniz sipariş otomatik olarak iptal edilir.",
+    "codText": "Siparişiniz şimdi oluşturulacak. Onay için sizi aradıktan sonra {{total}} tutarını kapıda nakit ödeyeceksiniz.",
+    "amount": "Tutar",
+    "method": "Ödeme yöntemi",
+    "whatsAppNote": "Onayladıktan sonra WhatsApp sipariş mesajıyla açılır.",
+    "yes": "Evet, siparişi onayla",
+    "sending": "Sipariş onaylanıyor…",
+    "back": "Geri"
   }
 }

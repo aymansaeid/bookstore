@@ -27,6 +27,16 @@ interface CancelOrderDialogProps {
   onStale: () => void;
 }
 
+/**
+ * What happens to money already paid: card payments are refunded
+ * automatically; a received bank transfer is sent back by the store by hand
+ * (API §6, §5d). Nothing to say when nothing was paid.
+ */
+function refundNote(order: PublicOrder): 'refund' | 'refundManual' | null {
+  if (order.status !== 'Paid') return null;
+  return order.paymentMethod === 'BankTransfer' ? 'refundManual' : 'refund';
+}
+
 /** API §6: guests and customers cancel until shipping; paid orders are refunded. */
 export function CancelOrderDialog({
   dialogRef,
@@ -48,7 +58,10 @@ export function CancelOrderDialog({
     onSuccess: (updated) => {
       onCancelled(updated);
       dialogRef.current?.close();
-      toast.success(order.status === 'Paid' ? t('doneRefund') : t('done'));
+      const note = refundNote(order);
+      toast.success(
+        note === 'refund' ? t('doneRefund') : note === 'refundManual' ? t('doneManual') : t('done'),
+      );
     },
     onError: (error) => {
       // Shipped or paid a moment ago: show the order as it is now.
@@ -93,7 +106,8 @@ export function CancelOrderDialog({
 
         <p className={styles.warning}>
           {t('warning')}
-          {order.status === 'Paid' && t('refund')}
+          {refundNote(order) === 'refund' && t('refund')}
+          {refundNote(order) === 'refundManual' && t('refundManual')}
         </p>
 
         <fieldset className={styles.reasons}>

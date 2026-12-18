@@ -12,7 +12,7 @@ const MAX_COVERS = 3;
 
 /** One row of «طلباتي»: stacked covers, number, date, status, total (spec 5.9). */
 export function OrderCard({ order }: { order: PublicOrder }) {
-  const status = orderStatusInfo(order.status);
+  const status = orderStatusInfo(order.status, order.paymentMethod);
   const covers = order.lines.slice(0, MAX_COVERS);
   const more = order.lines.length - covers.length;
   const href = paths.account.order(order.orderNumber);

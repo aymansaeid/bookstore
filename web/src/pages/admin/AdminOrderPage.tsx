@@ -6,14 +6,22 @@ import { AdminPageHeader } from '@/features/admin/components/AdminPageHeader';
 import type { AdminOrder } from '@/features/admin/orders/api';
 import { OrderActions } from '@/features/admin/orders/components/OrderActions';
 import { OrderDocuments } from '@/features/admin/orders/components/OrderDocuments';
-import { shippingMethodLabel } from '@/features/admin/orders/labels';
+import {
+  adminStatusLabel,
+  CHANNEL_LABEL,
+  PAYMENT_METHOD_LABEL,
+  shippingMethodLabel,
+} from '@/features/admin/orders/labels';
 import { useAdminOrder } from '@/features/admin/orders/queries';
+import { whatsAppChatUrl } from '@/features/checkout/whatsApp';
 import NotFoundPage from '@/pages/not-found/NotFoundPage';
 import { isApiError } from '@/shared/api/ApiError';
 import { orderStatusInfo } from '@/shared/api/enums';
 import { errorMessage } from '@/shared/api/errorMessages';
 import { countryName, formatCount, formatDateTime, formatMoney } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button/Button';
+import { buttonClass } from '@/shared/ui/Button/buttonClass';
+import { Icon } from '@/shared/ui/Icon/Icon';
 import { StatusBadge } from '@/shared/ui/StatusBadge/StatusBadge';
 
 import page from './AdminOrderPage.module.css';
@@ -66,7 +74,8 @@ function Totals({ order }: { order: AdminOrder }) {
 function Timeline({ order }: { order: AdminOrder }) {
   const steps = [
     { label: 'أُنشئ', at: order.createdAtUtc },
-    { label: 'دُفع', at: order.paidAtUtc },
+    { label: 'أُكّد بالهاتف', at: order.confirmedAtUtc },
+    { label: order.paymentMethod === 'BankTransfer' ? 'وصل التحويل' : 'دُفع', at: order.paidAtUtc },
     { label: 'شُحن', at: order.shippedAtUtc },
     { label: 'سُلّم', at: order.deliveredAtUtc },
     {
@@ -131,6 +140,9 @@ export default function AdminOrderPage() {
 
   const info = orderStatusInfo(order.status);
   const address = order.shippingAddress;
+  const phone = address.phone.replace(/\s+/g, '');
+  const whatsApp = whatsAppChatUrl(address.phone);
+  const card = order.paymentMethod === 'Card';
 
   return (
     <>
@@ -140,7 +152,7 @@ export default function AdminOrderPage() {
         meta={
           <>
             <StatusBadge
-              label={order.status === 'Paid' ? 'بانتظار الشحن' : info.label}
+              label={adminStatusLabel(order.status, order.paymentMethod)}
               tone={info.tone}
             />
             <span>{formatDateTime(order.createdAtUtc)}</span>
@@ -194,7 +206,7 @@ export default function AdminOrderPage() {
             </h2>
             <address className={page.address}>
               <b>{address.recipientName}</b>
-              <a href={`tel:${address.phone.replace(/\s+/g, '')}`} dir="ltr">
+              <a href={`tel:${phone}`} dir="ltr">
                 {address.phone}
               </a>
               <span>{address.line1}</span>
@@ -253,35 +265,66 @@ export default function AdminOrderPage() {
             <h2 id="customer-title" className={styles.cardTitle}>
               العميل والدفع
             </h2>
+            <div className={page.contact}>
+              <a href={`tel:${phone}`} className={buttonClass('ink', 'sm')}>
+                <Icon name="phone" size={16} /> اتصال بالعميل
+              </a>
+              {whatsApp && (
+                <a
+                  href={whatsApp}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonClass('ghost', 'sm')}
+                >
+                  <Icon name="whatsapp" size={16} /> واتساب
+                </a>
+              )}
+            </div>
             <dl className={styles.facts}>
+              <div>
+                <dt>طريقة الدفع</dt>
+                <dd>{PAYMENT_METHOD_LABEL[order.paymentMethod] ?? order.paymentMethod}</dd>
+              </div>
+              <div>
+                <dt>القناة</dt>
+                <dd>{CHANNEL_LABEL[order.channel] ?? order.channel}</dd>
+              </div>
+              {order.paymentDueAtUtc && order.status === 'PendingPayment' && (
+                <div>
+                  <dt>مهلة التحويل</dt>
+                  <dd>{formatDateTime(order.paymentDueAtUtc)}</dd>
+                </div>
+              )}
               <div>
                 <dt>البريد</dt>
                 <dd>
                   <a href={`mailto:${order.customerEmail}`} dir="ltr">
                     {order.customerEmail}
-                  </a>
-
-                   <Link
+                  </a>{' '}
+                  <Link
                     to={`${paths.admin.customers}?search=${encodeURIComponent(order.orderNumber)}`}
                     className={styles.sub}
                   >
                     حساب العميل
                   </Link>
-                  
                 </dd>
               </div>
-              <div>
-                <dt>مرجع الدفع</dt>
-                <dd dir="ltr" className={styles.code}>
-                  {order.paymentReference ?? '—'}
-                </dd>
-              </div>
-              <div>
-                <dt>جلسة الدفع</dt>
-                <dd dir="ltr" className={styles.code}>
-                  {order.checkoutSessionId ?? '—'}
-                </dd>
-              </div>
+              {(card || order.paymentReference) && (
+                <div>
+                  <dt>{card ? 'مرجع الدفع' : 'مرجع التحويل'}</dt>
+                  <dd dir="ltr" className={styles.code}>
+                    {order.paymentReference ?? '—'}
+                  </dd>
+                </div>
+              )}
+              {card && (
+                <div>
+                  <dt>جلسة الدفع</dt>
+                  <dd dir="ltr" className={styles.code}>
+                    {order.checkoutSessionId ?? '—'}
+                  </dd>
+                </div>
+              )}
               {order.readingPathId !== null && (
                 <div>
                   <dt>مسار القراءة</dt>

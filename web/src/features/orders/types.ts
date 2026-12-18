@@ -1,9 +1,9 @@
-import type { OrderStatus } from '@/shared/api/enums';
+import type { OrderStatus, PaymentMethod } from '@/shared/api/enums';
 
 /** API §6 PublicOrderDto: city and country only, never the street or phone. */
 export interface PublicOrderLine {
   title: string;
-    originalTitle?: string | null;
+  originalTitle?: string | null;
   quantity: number;
   unitPrice: number;
   lineTotal: number;
@@ -16,7 +16,7 @@ export interface PublicOrderLine {
 
 export interface PublicOrder {
   orderNumber: string;
-    language?: string;
+  language?: string;
   status: OrderStatus;
   lines: PublicOrderLine[];
   subtotal: number;
@@ -37,8 +37,13 @@ export interface PublicOrder {
   shippingMethodName: string | null;
   giftWrap: boolean;
   giftWrapFee: number;
+  /** «يقدر الزبون يلغيه بنفسه»: the only thing that shows the cancel button. */
   canBeCancelled: boolean;
   readingPathId: number | null;
+  /** API §5d/§6. */
+  paymentMethod: PaymentMethod;
+  /** Bank transfer only: when an unpaid order is cancelled automatically. */
+  paymentDueAtUtc: string | null;
 }
 
 /** API §6 POST /api/orders/documents: the exact texts the buyer accepted. */

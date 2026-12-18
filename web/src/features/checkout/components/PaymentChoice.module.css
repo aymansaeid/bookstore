@@ -1,0 +1,122 @@
+/* Payment method radio cards (spec 5.7 card 3), same look as the shipping options. */
+.options {
+  display: grid;
+  gap: 8px;
+  margin-block-end: 16px;
+  border: 0;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 72px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.option input {
+  position: absolute;
+  opacity: 0;
+}
+
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.radio {
+  flex-shrink: 0;
+  inline-size: 20px;
+  block-size: 20px;
+  border: 1.5px solid var(--line2);
+  border-radius: 50%;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: 42px;
+  block-size: 42px;
+  border-radius: 12px;
+  background: var(--paper2);
+  color: var(--ink);
+}
+
+.checked {
+  border-color: var(--ink);
+}
+
+.checked .radio {
+  border: 6px solid var(--ink);
+}
+
+.checked .icon {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* Unavailable for this address or total: visible, clearly off, with its reason. */
+.disabled {
+  border-style: dashed;
+  background: var(--paper);
+  cursor: not-allowed;
+}
+
+.disabled .name,
+.disabled .icon {
+  opacity: 0.55;
+}
+
+.disabled .detail {
+  color: var(--red2);
+}
+
+.body {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.detail {
+  color: var(--gray);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.error {
+  color: var(--red2);
+  font-size: 13px;
+}
+
+.skeleton {
+  block-size: 160px;
+  margin-block-end: 16px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, var(--paper2), var(--goldl), var(--paper2)) 0 0 / 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

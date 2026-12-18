@@ -120,12 +120,13 @@
     "addToHome": "Add it to your home screen",
     "copyright": "© {{year}} Kitap Efendi. All rights reserved.",
     "payments": "Accepted payment methods"
-  }, "checkoutClosed": {
+  },
+  "checkoutClosed": {
     "title": "Checkout in English isn't open yet",
     "text": "The legal texts in this language haven't been published yet. You can complete your order in Arabic now.",
     "action": "Continue in Arabic"
   },
-    "count": {
+  "count": {
     "countries_one": "1 country",
     "countries_other": "{{n}} countries",
     "volumes_one": "1 volume",
@@ -141,7 +142,7 @@
     "books_other": "{{n}} books",
     "copies_one": "1 copy",
     "copies_other": "{{n}} copies",
-        "weeks_one": "{{n}} week",
+    "weeks_one": "{{n}} week",
     "weeks_other": "{{n}} weeks",
     "months_one": "{{n}} month",
     "months_other": "{{n}} months",
@@ -149,16 +150,44 @@
     "pages_other": "{{n}} pages",
     "readers_one": "{{n}} reader",
     "readers_other": "{{n}} readers"
-  } ,
-    "enums": {
-    "orderStatus": { "PendingPayment": "Awaiting payment", "Paid": "Being prepared", "Shipped": "Shipped", "Delivered": "Delivered", "Cancelled": "Cancelled", "Expired": "Payment time expired", "Refunded": "Refunded" },
-    "returnStatus": { "Requested": "Awaiting approval", "Approved": "Approved", "Completed": "Refunded", "Rejected": "Rejected", "CancelledByCustomer": "Cancelled" },
+  },
+  "enums": {
+    "orderStatus": {
+      "PendingPayment": "Awaiting payment",
+      "Paid": "Being prepared",
+      "Shipped": "Shipped",
+      "Delivered": "Delivered",
+      "Cancelled": "Cancelled",
+      "Expired": "Payment time expired",
+      "Refunded": "Refunded",
+      "AwaitingConfirmation": "Awaiting store confirmation",
+      "Confirmed": "Confirmed, being prepared",
+      "PendingTransfer": "Awaiting your transfer"
+    },
+    "returnStatus": {
+      "Requested": "Awaiting approval",
+      "Approved": "Approved",
+      "Completed": "Refunded",
+      "Rejected": "Rejected",
+      "CancelledByCustomer": "Cancelled"
+    },
     "format": { "Paperback": "Paperback", "Hardcover": "Hardcover", "BoxSet": "Boxed set" },
     "level": { "Beginner": "Beginner", "Intermediate": "Intermediate", "Specialist": "Specialist" },
     "badge": { "New": "New", "Deluxe": "Deluxe edition", "Bestseller": "Bestseller" },
-    "returnReason": { "ChangedMind": "I changed my mind", "ArrivedDamaged": "The book arrived damaged", "WrongItem": "I received a different book", "Other": "Another reason" },
-    "cancelReason": { "ChangedMind": "I changed my mind", "OrderedByMistake": "I ordered by mistake", "FoundBetterPrice": "I found a better price", "DeliveryTooSlow": "Delivery is too slow", "Other": "Another reason" },
-      "readingStatus": {
+    "returnReason": {
+      "ChangedMind": "I changed my mind",
+      "ArrivedDamaged": "The book arrived damaged",
+      "WrongItem": "I received a different book",
+      "Other": "Another reason"
+    },
+    "cancelReason": {
+      "ChangedMind": "I changed my mind",
+      "OrderedByMistake": "I ordered by mistake",
+      "FoundBetterPrice": "I found a better price",
+      "DeliveryTooSlow": "Delivery is too slow",
+      "Other": "Another reason"
+    },
+    "readingStatus": {
       "NotStarted": "Not started yet",
       "Reading": "Reading now",
       "Finished": "Finished"
@@ -167,9 +196,18 @@
       "Purchased": "Bought from Kitap Efendi",
       "OnTheWay": "On its way to you",
       "AddedManually": "Added by you"
+    },
+    "paymentMethod": {
+      "Card": "Card",
+      "BankTransfer": "Bank transfer (IBAN)",
+      "CashOnDelivery": "Cash on delivery"
+    },
+    "orderChannel": {
+      "Website": "Website",
+      "WhatsApp": "WhatsApp"
     }
   },
-    "validation": {
+  "validation": {
     "email": "Enter a valid email address",
     "passwordMin": "The password needs at least {{n}} characters",
     "passwordMax": "The password is too long",
@@ -181,7 +219,7 @@
     "interests": "Choose at most {{n}} interests",
     "mismatch": "The passwords don't match"
   },
-    "errors": {
+  "errors": {
     "Network": "We couldn't reach the server. Check your internet connection and try again.",
     "RateLimited": "Too many attempts. Please try again in a minute.",
     "Validation": "Some fields need correcting.",
@@ -201,7 +239,9 @@
       "PaymentGatewayFailure": "We couldn't reach the payment provider. Please try again shortly.",
       "PathIncomplete": "Some of the path's books aren't in your cart.",
       "PathAlreadyOwned": "You already own every book on this path.",
-      "PathUnavailable": "This path isn't available right now."
+      "PathUnavailable": "This path isn't available right now.",
+      "PaymentMethodUnavailable": "This payment method is no longer available for your order. Choose another one.",
+      "TotalChanged": "Your order total has changed. Check the new total and confirm again."
     },
     "Coupon": { "Invalid": "This discount code can't be used." },
     "Order": {
@@ -236,7 +276,9 @@
       "NoReturnForOrder": "There's no return request for this order.",
       "NotFound": "We couldn't find the return request."
     },
-    "StockNotification": { "AlreadyInStock": "The book is in stock now. You can add it to your cart." },
+    "StockNotification": {
+      "AlreadyInStock": "The book is in stock now. You can add it to your cart."
+    },
     "Library": { "NotInLibrary": "This book isn't in your library." },
     "Book": { "NotFound": "We couldn't find this book." },
     "ReadingPath": { "NotFound": "We couldn't find this path. Please refresh the page." }
@@ -274,7 +316,7 @@
     "stars": "{{value}} out of 5",
     "seeAll": "See all",
     "retry": "Try again",
-     "quantity": "Quantity",
+    "quantity": "Quantity",
     "increase": "Increase quantity",
     "decrease": "Decrease quantity",
     "showPassword": "Show password",
@@ -297,7 +339,7 @@
     "followed": "You now follow this editor. We'll tell you about every new edition.",
     "unfollowed": "You no longer follow this editor."
   },
-   "delivery": {
+  "delivery": {
     "on": "Arrives {{date}}",
     "between": "Arrives between {{from}} and {{to}}"
   }

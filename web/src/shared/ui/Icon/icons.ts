@@ -53,6 +53,13 @@ export const ICON_PATHS = {
   pause: '<path d="M9 5v14M15 5v14"/>',
   play: '<path d="M8 5.5v13l10-6.5z"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
+  bank: '<path d="M3 9.5 12 4l9 5.5z"/><path d="M5 10v7M9.7 10v7M14.3 10v7M19 10v7M3 20h18"/>',
+  cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v.01M18 14.5v.01"/>',
+  copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V5.5a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3"/>',
+  phone:
+    '<path d="M6 3.5h3.2l1.6 4.3-2.2 1.4a11 11 0 0 0 6.2 6.2l1.4-2.2 4.3 1.6V18a2 2 0 0 1-2.1 2A15.6 15.6 0 0 1 4 5.6a2 2 0 0 1 2-2.1z"/>',
+  whatsapp:
+    '<path d="M3.6 20.4l1.2-4.3a8.6 8.6 0 1 1 3.1 3.1z"/><path d="M9 8.3c-.4 1.9 1.6 5.6 5.6 6.6l1.1-1.5-2-1-.9.7a4.4 4.4 0 0 1-2.1-2.1l.7-.9-1-2z"/>',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

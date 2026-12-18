@@ -411,3 +411,24 @@
     display: none;
   }
 }
+
+/* «اطلب عبر واتساب»: secondary, with WhatsApp's green on the icon only. */
+.whatsApp svg {
+  color: #1e7b52;
+}
+
+/* «رجوع لتعديل البيانات» above the review */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+  margin-block-end: 8px;
+  color: var(--ink3);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.back:disabled {
+  opacity: 0.5;
+}

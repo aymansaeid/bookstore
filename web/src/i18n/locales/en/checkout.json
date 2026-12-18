@@ -23,7 +23,7 @@
     "shipTo": "Ship to",
     "giftWrap": "Luxury gift wrap (+{{fee}})",
     "giftHint": "You can write your gift message at the payment step.",
-    "secure": "Payment is secured by our payment provider; we never store your card details."
+    "secure": "Pay by bank transfer or on delivery, and confirm your order before it's sent."
   },
   "totals": {
     "subtotal": "Subtotal",
@@ -122,7 +122,15 @@
     "contract": "Distance sales contract",
     "acceptRequired": "You need to accept both documents before paying.",
     "secure": "Encrypted connection, payment through a secure payment provider.",
-    "redirectingShort": "Redirecting…"
+    "redirectingShort": "Redirecting…",
+    "reviewTitle": "Review your order",
+    "backToDetails": "Back to edit your details",
+    "review": "Review order",
+    "orderWhatsApp": "Order via WhatsApp",
+    "noPaymentYet": "You pay nothing now: you review your order, then confirm it.",
+    "chooseMethod": "Choose a payment method",
+    "totalChanged": "Your order total has changed. Check the new total, then confirm again.",
+    "phoneHint": "We call you on this number to confirm the order or arrange delivery."
   },
   "legal": {
     "title": "Order documents",
@@ -161,6 +169,72 @@
     "resume": "Return to payment",
     "redirecting": "Redirecting…",
     "editShipping": "Edit shipping details",
-    "noChargeInCart": "No money was taken, and your books are still in your cart."
+    "noChargeInCart": "No money was taken, and your books are still in your cart.",
+    "loading": "Loading your order…",
+    "received": "We've received your order",
+    "orderNumberLabel": "Order number",
+    "copyNumber": "Copy number",
+    "numberCopied": "Order number copied.",
+    "copyFailed": "Couldn't copy. Please copy it by hand.",
+    "statusNow": "Order status: {{status}}",
+    "whatsAppSend": "Send us the ready-made order message on WhatsApp. If WhatsApp didn't open by itself, tap the button.",
+    "sendWhatsApp": "Send order via WhatsApp",
+    "chatWhatsApp": "Message us on WhatsApp",
+    "invoiceSent": "Your order invoice was sent to <b>{{email}}</b>.",
+    "orderedByMistake": "Ordered by mistake?",
+    "cancelOrder": "You can cancel the order",
+    "totalNote": "Order total {{total}}.",
+    "transferExpired": "The transfer didn't arrive before the deadline, so the order was cancelled. You can order again any time.",
+    "manualCancelled": "This order was cancelled. If you transferred the money, we'll send it back to you."
+  },
+  "payment": {
+    "legend": "Payment method",
+    "loading": "Loading payment methods",
+    "loadFailed": "Couldn't load payment methods. Refresh the page and try again.",
+    "none": "No payment method is available for this order right now.",
+    "transferHint": "We send you the account details once you confirm, and hold your books for {{n}} hours.",
+    "codHint": "Pay in cash when your order arrives. We'll call you to confirm it before shipping.",
+    "unavailable": {
+      "CountryNotSupported": "Cash on delivery is only available in Türkiye",
+      "OrderTotalTooHigh": "Cash on delivery isn't available for this amount",
+      "CountryRequired": "Choose a delivery address first",
+      "Disabled": "Not available right now"
+    }
+  },
+  "review": {
+    "title": "Check your order before confirming",
+    "lead": "Check the books, the address and the payment method. You can edit any part before confirming.",
+    "edit": "Edit",
+    "editNamed": "Edit {{section}}",
+    "books": "Books ({{n}})",
+    "quantity": "Qty: {{n}}",
+    "pickup": "Collect from the shop",
+    "address": "Delivery address",
+    "pickupText": "You collect your order from our shop in Istanbul.",
+    "shipping": "Shipping",
+    "giftWrap": "Gift wrapped",
+    "giftMessage": "Gift wrapped, with this card:",
+    "payment": "Payment method",
+    "transferNext": "After you confirm we show you the bank details, and hold your books for {{n}} hours.",
+    "codNext": "We'll call you to confirm before shipping; you pay in cash on delivery.",
+    "whatsAppNext": "After you confirm, WhatsApp opens with your order details ready to send to us.",
+    "total": "Total",
+    "agreeTransfer": "I confirm my order and will transfer {{total}} within {{n}} hours",
+    "agreeCod": "I confirm my order and will pay {{total}} on delivery",
+    "agreeHint": "Tick the box above to enable the confirm button.",
+    "confirm": "Confirm order",
+    "confirmWhatsApp": "Confirm order via WhatsApp",
+    "noCharge": "Nothing is charged to a card: you pay by bank transfer or on delivery only."
+  },
+  "confirm": {
+    "title": "Are you sure?",
+    "transferText": "Your order will be placed now. Transfer {{total}} within {{n}} hours, or the order is cancelled automatically.",
+    "codText": "Your order will be placed now. You'll pay {{total}} in cash on delivery, after we call you to confirm it.",
+    "amount": "Amount",
+    "method": "Payment method",
+    "whatsAppNote": "WhatsApp opens with your order after you confirm.",
+    "yes": "Yes, confirm order",
+    "sending": "Confirming your order…",
+    "back": "Back"
   }
 }

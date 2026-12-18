@@ -1,0 +1,147 @@
+/* IBAN card and cash-on-delivery note (API §5d). */
+.card {
+  display: grid;
+  gap: 12px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 18px 16px;
+  border: 1.5px solid var(--gold);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--sh1);
+  text-align: start;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-serif);
+  font-size: 21px;
+}
+
+.amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--goldl);
+  font-size: 14px;
+}
+
+.amount b {
+  font-size: 22px;
+}
+
+.facts {
+  display: grid;
+  gap: 10px;
+}
+
+.facts div {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.facts dt {
+  color: var(--gray);
+  font-size: 12.5px;
+}
+
+.facts dd {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.iban {
+  display: block;
+  padding: 10px 12px;
+  border: 1px dashed var(--line2);
+  border-radius: 12px;
+  background: var(--paper);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: left;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.mono {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  unicode-bidi: isolate;
+}
+
+/* 44px touch target (spec §8). */
+.copy {
+  justify-self: start;
+  min-block-size: 44px;
+}
+
+.reference,
+.deadline {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.reference {
+  background: var(--redl);
+  color: var(--red2);
+}
+
+.reference svg,
+.deadline svg {
+  flex-shrink: 0;
+  margin-block-start: 3px;
+}
+
+.deadline {
+  background: var(--paper2);
+}
+
+.countdown {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--gray);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.text {
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+@media (min-width: 640px) {
+  .card {
+    padding: 22px 24px;
+  }
+
+  .facts {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ibanRow {
+    grid-column: 1 / -1;
+  }
+}

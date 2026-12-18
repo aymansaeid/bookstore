@@ -1,0 +1,267 @@
+/* «مراجعة الطلب» (step 3 «التأكيد»): what will be ordered, then the confirmation. */
+.review {
+  display: grid;
+  gap: 20px;
+}
+
+.main {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.intro {
+  display: grid;
+  gap: 4px;
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: 26px;
+}
+
+.lead {
+  color: var(--gray);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.block {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--sh1);
+}
+
+.blockHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.blockTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.edit {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: 6px;
+  color: var(--ink3);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.items {
+  display: grid;
+  gap: 12px;
+  transition: opacity 0.2s;
+}
+
+.stale {
+  opacity: 0.6;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 13.5px;
+}
+
+.thumb {
+  inline-size: 44px;
+  aspect-ratio: 2 / 2.95;
+  border-radius: 2px 5px 5px 2px;
+  background: var(--ink2);
+  overflow: hidden;
+}
+
+.thumb img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.itemTitle {
+  display: grid;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.qty {
+  color: var(--gray);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+}
+
+.itemTotal {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.address {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  font-style: normal;
+  line-height: 1.7;
+}
+
+.ltr {
+  justify-self: start;
+  unicode-bidi: isolate;
+}
+
+.line {
+  font-size: 14px;
+}
+
+.muted {
+  color: var(--gray);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.whatsApp {
+  color: var(--green);
+  font-size: 13px;
+}
+
+.gift {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink3);
+  font-size: 13.5px;
+}
+
+.giftText {
+  inline-size: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--paper);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+/* Totals, checkbox and the confirm button */
+.side {
+  display: grid;
+  gap: 14px;
+  align-self: start;
+  min-inline-size: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: var(--sh1);
+}
+
+.sideTitle {
+  font-family: var(--font-serif);
+  font-size: 22px;
+}
+
+.agree {
+  padding: 10px 12px;
+  border: 1.5px solid var(--gold);
+  border-radius: 14px;
+  background: var(--goldl);
+  font-weight: 600;
+  line-height: 1.7;
+}
+
+.confirm {
+  inline-size: 100%;
+}
+
+.confirm:disabled,
+.mobileBar button:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.hint {
+  color: var(--gray);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.noCard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--gray);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* Fixed bar above the bottom nav on phones (§8.3) */
+.mobileBar {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
+  z-index: 49;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-block-start: 1px solid var(--line);
+  background: rgba(255, 253, 249, 0.97);
+  backdrop-filter: blur(14px);
+}
+
+.mobileLabel {
+  color: var(--gray);
+  font-size: 12px;
+}
+
+.mobileTotal {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+@media (min-width: 768px) {
+  .mobileBar {
+    inset-block-end: 0;
+    padding-block-end: calc(10px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 1024px) {
+  .review {
+    grid-template-columns: minmax(0, 1fr) 420px;
+    gap: 32px;
+  }
+
+  .side {
+    position: sticky;
+    inset-block-start: 120px;
+    padding: 24px;
+  }
+
+  .mobileBar {
+    display: none;
+  }
+}

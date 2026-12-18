@@ -21,6 +21,7 @@ import {
 } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button/Button';
 import { StatusBadge } from '@/shared/ui/StatusBadge/StatusBadge';
+import { adminStatusLabel } from '@/features/admin/orders/labels';
 
 import local from './AdminCustomersPage.module.css';
 import page from './AdminOrderPage.module.css';
@@ -107,10 +108,7 @@ function RecentOrders({ customer }: { customer: AdminCustomer }) {
                       </Link>
                     </td>
                     <td data-label="الحالة">
-                      <StatusBadge
-                        label={order.status === 'Paid' ? 'بانتظار الشحن' : info.label}
-                        tone={info.tone}
-                      />
+                      <StatusBadge label={adminStatusLabel(order.status)} tone={info.tone} />
                     </td>
                     <td data-label="النسخ" className={styles.num}>
                       {formatCount(order.itemCount)}

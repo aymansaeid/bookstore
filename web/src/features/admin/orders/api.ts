@@ -1,5 +1,5 @@
 import type { OrderDocument } from '@/features/orders/types';
-import type { OrderStatus } from '@/shared/api/enums';
+import type { OrderChannel, OrderStatus, PaymentMethod } from '@/shared/api/enums';
 import type { PagedResult } from '@/shared/api/types';
 
 import { adminRequest } from '../session';
@@ -20,7 +20,14 @@ export interface AdminOrderSummary {
   shippedAtUtc: string | null;
 }
 
-export type OrderAction = 'Ship' | 'Deliver' | 'CorrectTracking' | 'Cancel';
+export type OrderAction =
+  | 'ConfirmTransfer'
+  | 'ExtendPaymentDeadline'
+  | 'ConfirmCashOnDelivery'
+  | 'Ship'
+  | 'Deliver'
+  | 'CorrectTracking'
+  | 'Cancel';
 
 /** API §10 AdminOrderDetailsDto. */
 export interface AdminOrder {
@@ -72,6 +79,20 @@ export interface AdminOrder {
   cancelledByCustomer: boolean;
   pathDiscountAmount: number;
   readingPathId: number | null;
+  /** API §5d/§10. */
+  paymentMethod: PaymentMethod;
+  channel: OrderChannel;
+  /** Unpaid bank transfer: when it is cancelled automatically. */
+  paymentDueAtUtc: string | null;
+  /** Cash on delivery confirmed by phone. */
+  confirmedAtUtc: string | null;
+}
+
+export interface ConfirmTransferBody {
+  amountReceived: number;
+  bankReference: string | null;
+  /** After 409 Order.TransferAmountShort: accept less than the total. */
+  acceptShortfall: boolean;
 }
 
 export interface OrderListFilter {
@@ -109,4 +130,13 @@ export const adminOrdersApi = {
   cancel: (id: number, reason: string) =>
     adminRequest<AdminOrder>(`${one(id)}/cancel`, { method: 'POST', body: { reason } }),
   documents: (id: number) => adminRequest<OrderDocument[]>(`${one(id)}/documents`),
+  /** The transfer arrived: Paid, stock sold, confirmation email. 409 Order.TransferAmountShort if short. */
+  confirmTransfer: (id: number, body: ConfirmTransferBody) =>
+    adminRequest<AdminOrder>(`${one(id)}/confirm-transfer`, { method: 'POST', body }),
+  /** 1–168 more hours for an unpaid transfer (from the deadline, or from now if it passed). */
+  extendPayment: (id: number, hours: number) =>
+    adminRequest<AdminOrder>(`${one(id)}/extend-payment`, { method: 'POST', body: { hours } }),
+  /** Cash on delivery confirmed by phone: Confirmed, stock sold, confirmation email. */
+  confirmCod: (id: number, note: string | null) =>
+    adminRequest<AdminOrder>(`${one(id)}/confirm-cod`, { method: 'POST', body: { note } }),
 };

@@ -7,7 +7,19 @@ import { Icon } from '@/shared/ui/Icon/Icon';
 
 import styles from './OrderProgress.module.css';
 
-const FLOW = ['PendingPayment', 'Paid', 'Shipped', 'Delivered'] as const;
+/**
+ * Which step each status has reached. Bank transfers wait in PendingPayment,
+ * cash on delivery in AwaitingConfirmation (both: only "ordered"); Paid and
+ * Confirmed are both "being prepared".
+ */
+const STEP: Readonly<Record<string, number | undefined>> = {
+  PendingPayment: 0,
+  AwaitingConfirmation: 0,
+  Paid: 1,
+  Confirmed: 1,
+  Shipped: 2,
+  Delivered: 3,
+};
 
 /**
  * Tracking bar for the normal path (API §6): created → being prepared →
@@ -16,8 +28,8 @@ const FLOW = ['PendingPayment', 'Paid', 'Shipped', 'Delivered'] as const;
  */
 export function OrderProgress({ order }: { order: PublicOrder }) {
   const { t } = useTranslation('orders', { keyPrefix: 'progress' });
-  const reached = FLOW.indexOf(order.status as (typeof FLOW)[number]);
-  if (reached < 0) return null;
+  const reached = STEP[order.status];
+  if (reached === undefined) return null;
 
   const pickup = order.shippingMethodCode === 'pickup';
   const steps = [
@@ -26,7 +38,6 @@ export function OrderProgress({ order }: { order: PublicOrder }) {
     { label: pickup ? t('ready') : t('shipped'), date: order.shippedAtUtc },
     { label: pickup ? t('collected') : t('delivered'), date: order.deliveredAtUtc },
   ];
-  // PendingPayment has only been "ordered"; Paid reaches "being prepared", etc.
   const current = reached;
 
   return (

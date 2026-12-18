@@ -1,3 +1,4 @@
+import type { PaymentInstructions } from '@/features/checkout/types';
 import type { CancelReason } from '@/shared/api/enums';
 import { apiRequest } from '@/shared/api/http';
 
@@ -20,6 +21,16 @@ export const ordersApi = {
     apiRequest<PublicOrder>('/api/orders/cancel', {
       method: 'POST',
       body: { ...lookup, reason, comment },
+    }),
+
+  /**
+   * API §5d: the IBAN, deadline and WhatsApp link again (success page after a
+   * refresh, tracking page). bankAccount is null once paid, expired or cancelled.
+   */
+  paymentInstructions: (lookup: OrderLookup) =>
+    apiRequest<PaymentInstructions>('/api/orders/payment-instructions', {
+      method: 'POST',
+      body: lookup,
     }),
 
   documents: (lookup: OrderLookup) =>

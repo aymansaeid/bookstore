@@ -88,3 +88,104 @@
     font-size: 36px;
   }
 }
+
+/* Manual orders (API §5d) */
+.number {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.numberLabel {
+  color: var(--gray);
+  font-size: 13px;
+}
+
+.numberValue {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: clamp(24px, 7vw, 34px);
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: var(--goldl);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.whatsAppBox {
+  display: grid;
+  inline-size: 100%;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px;
+  border: 1.5px solid #1e7b52;
+  border-radius: 18px;
+  background: #eef7f2;
+  font-size: 14.5px;
+  text-align: center;
+}
+
+.whatsApp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 48px;
+  padding-inline: 20px;
+  border-radius: var(--r-btn);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.whatsAppPrimary {
+  background: #1e7b52;
+  color: #fff;
+}
+
+.whatsAppGhost {
+  border: 1.5px solid var(--line2);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.whatsAppGhost svg {
+  color: #1e7b52;
+}
+
+.invoice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--ink3);
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.mistake {
+  color: var(--gray);
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.mistake a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.totalNote {
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+}

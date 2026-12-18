@@ -1,3 +1,10 @@
+import type {
+  ManualPaymentMethod,
+  OrderChannel,
+  OrderStatus,
+  PaymentMethod,
+} from '@/shared/api/enums';
+
 /** API guide §5b. */
 export interface QuoteRequest {
   lines: { bookId: number; quantity: number }[];
@@ -12,7 +19,7 @@ export interface QuoteRequest {
 export interface QuoteLine {
   bookId: number;
   title: string;
-    originalTitle?: string | null;
+  originalTitle?: string | null;
   slug: string;
   coverImageUrl: string | null;
   coverThumbnailUrl?: string | null;
@@ -95,12 +102,68 @@ export interface CheckoutRequest {
   giftMessage: string | null;
   language: string;
   readingPathId: number | null;
+  /** Required while card payment is off (API §5d). */
+  paymentMethod: ManualPaymentMethod;
+  channel: OrderChannel;
+  /** Always true, and sent only after the review, the checkbox and the confirm sheet. */
+  confirmOrder: true;
+  /** Exactly the quote total the customer confirmed; never computed here. */
+  confirmedTotal: number;
 }
 
+/** API §5d BankAccountDto. */
+export interface BankAccount {
+  accountHolder: string;
+  bankName: string;
+  iban: string;
+  swift: string | null;
+}
+
+/**
+ * API §5d: what the customer needs after a manual order. Also returned by
+ * POST /api/orders/payment-instructions for the success and tracking pages.
+ */
+export interface PaymentInstructions {
+  orderNumber: string;
+  paymentMethod: PaymentMethod;
+  status: OrderStatus;
+  total: number;
+  currency: string;
+  /** Bank transfer only. */
+  paymentDueAtUtc: string | null;
+  /** Only while a transfer is still awaited. */
+  bankAccount: BankAccount | null;
+  transferDescription: string;
+  /** null when the store has no WhatsApp number. */
+  whatsAppUrl: string | null;
+}
+
+/**
+ * Manual payments return `payment` and no checkoutUrl; the card flow (off
+ * for now) returns checkoutUrl to redirect to.
+ */
 export interface CheckoutResponse {
   orderNumber: string;
-  checkoutUrl: string;
-  expiresAtUtc: string;
+  checkoutUrl: string | null;
+  expiresAtUtc: string | null;
+  payment?: PaymentInstructions | null;
+}
+
+export type PaymentUnavailableReason =
+  'CountryNotSupported' | 'OrderTotalTooHigh' | 'CountryRequired' | 'Disabled';
+
+/** API §5d GET /api/orders/payment-methods. */
+export interface PaymentMethodOption {
+  method: PaymentMethod;
+  available: boolean;
+  unavailableReason: PaymentUnavailableReason | null;
+}
+
+export interface PaymentMethods {
+  methods: PaymentMethodOption[];
+  transferHoldHours: number;
+  cashOnDeliveryMaxTotal: number | null;
+  whatsAppOrdering: boolean;
 }
 
 /** API §5c POST /api/legal/checkout-preview. */

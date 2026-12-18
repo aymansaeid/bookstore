@@ -13,15 +13,17 @@ interface Labelled {
 }
 
 type EnumGroup =
-| 'orderStatus'
-| 'returnStatus'
-| 'format'
-| 'level'
-| 'badge'
-| 'returnReason'
-| 'cancelReason'
-| 'readingStatus'
-| 'ownership';
+  | 'orderStatus'
+  | 'returnStatus'
+  | 'format'
+  | 'level'
+  | 'badge'
+  | 'returnReason'
+  | 'cancelReason'
+  | 'readingStatus'
+  | 'ownership'
+  | 'paymentMethod'
+  | 'orderChannel';
 
 /** The label, or the raw value for an enum value newer than this build. */
 const label = (group: EnumGroup, value: string): string =>
@@ -39,7 +41,9 @@ function lookup<T extends string>(
 // API guide §6
 export type OrderStatus =
   | 'PendingPayment'
+  | 'AwaitingConfirmation'
   | 'Paid'
+  | 'Confirmed'
   | 'Shipped'
   | 'Delivered'
   | 'Cancelled'
@@ -48,23 +52,39 @@ export type OrderStatus =
 
 const ORDER_TONE: Readonly<Record<OrderStatus, Tone>> = {
   PendingPayment: 'gray',
+  AwaitingConfirmation: 'gray',
   Paid: 'gold',
+  Confirmed: 'gold',
   Shipped: 'blue',
   Delivered: 'green',
   Cancelled: 'red',
   Expired: 'gray',
   Refunded: 'red',
 };
-export const orderStatusInfo = (status: string): Labelled =>
-  lookup('orderStatus', ORDER_TONE, status);
+/**
+ * A bank transfer waiting for the money reads «بانتظار وصول التحويل» instead
+ * of «بانتظار الدفع» (API §6), so pass the order's payment method when known.
+ */
+export const orderStatusInfo = (status: string, paymentMethod?: string | null): Labelled => {
+  const info = lookup('orderStatus', ORDER_TONE, status);
+  return status === 'PendingPayment' && paymentMethod === 'BankTransfer'
+    ? { ...info, label: label('orderStatus', 'PendingTransfer') }
+    : info;
+};
+
+// API guide §5d. Card comes back when the payment gateway does.
+export type PaymentMethod = 'Card' | 'BankTransfer' | 'CashOnDelivery';
+export type ManualPaymentMethod = Exclude<PaymentMethod, 'Card'>;
+export type OrderChannel = 'Website' | 'WhatsApp';
+
+export const paymentMethodLabel = (value: string): string => label('paymentMethod', value);
+export const orderChannelLabel = (value: string): string => label('orderChannel', value);
+export const isManualPayment = (value: string | null | undefined): value is ManualPaymentMethod =>
+  value === 'BankTransfer' || value === 'CashOnDelivery';
 
 // API guide §9
 export type ReturnStatus =
-  | 'Requested'
-  | 'Approved'
-  | 'Completed'
-  | 'Rejected'
-  | 'CancelledByCustomer';
+  'Requested' | 'Approved' | 'Completed' | 'Rejected' | 'CancelledByCustomer';
 
 const RETURN_TONE: Readonly<Record<ReturnStatus, Tone>> = {
   Requested: 'gold',
@@ -101,11 +121,7 @@ export const RETURN_REASONS: readonly ReturnReason[] = [
 export const returnReasonLabel = (value: string): string => label('returnReason', value);
 
 export type CancelReason =
-  | 'ChangedMind'
-  | 'OrderedByMistake'
-  | 'FoundBetterPrice'
-  | 'DeliveryTooSlow'
-  | 'Other';
+  'ChangedMind' | 'OrderedByMistake' | 'FoundBetterPrice' | 'DeliveryTooSlow' | 'Other';
 export const CANCEL_REASONS: readonly CancelReason[] = [
   'ChangedMind',
   'OrderedByMistake',

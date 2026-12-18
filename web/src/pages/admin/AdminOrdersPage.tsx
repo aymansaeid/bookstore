@@ -4,7 +4,12 @@ import { Link, useSearchParams } from 'react-router';
 import { paths } from '@/app/paths';
 import styles from '@/features/admin/components/admin.module.css';
 import { AdminPageHeader } from '@/features/admin/components/AdminPageHeader';
-import { isOrderStatus, ORDER_FILTERS, ordersPhrase } from '@/features/admin/orders/labels';
+import {
+  adminStatusLabel,
+  isOrderStatus,
+  ORDER_FILTERS,
+  ordersPhrase,
+} from '@/features/admin/orders/labels';
 import { useAdminOrders } from '@/features/admin/orders/queries';
 import { type OrderStatus, orderStatusInfo } from '@/shared/api/enums';
 import { errorMessage } from '@/shared/api/errorMessages';
@@ -153,10 +158,7 @@ export default function AdminOrdersPage() {
                       </td>
                       <td data-label="الوجهة">{countryName(order.countryCode)}</td>
                       <td data-label="الحالة">
-                        <StatusBadge
-                          label={order.status === 'Paid' ? 'بانتظار الشحن' : info.label}
-                          tone={info.tone}
-                        />
+                        <StatusBadge label={adminStatusLabel(order.status)} tone={info.tone} />
                       </td>
                       <td data-label="النسخ" className={styles.num}>
                         {formatCount(order.itemCount)}

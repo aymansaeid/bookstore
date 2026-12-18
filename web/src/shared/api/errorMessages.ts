@@ -13,6 +13,7 @@ import { ApiError } from './ApiError';
  * common.json → errors, in all three languages.
  */
 const ADMIN_MESSAGES: Readonly<Record<string, string>> = {
+  'Order.TransferAmountShort': 'المبلغ الواصل أقل من إجمالي الطلب.',
   'Order.NoPaymentReference':
     'لا يوجد مرجع دفع لهذا الطلب، فلا يمكن استرداده تلقائياً. استرده يدوياً من مزوّد الدفع.',
   'Customer.NotFound': 'لم نعثر على هذا العميل.',

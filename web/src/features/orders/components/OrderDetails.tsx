@@ -1,10 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { ordersApi } from '@/features/orders/api';
 import { returnsUrl } from '@/features/orders/links';
 import type { OrderLookup, PublicOrder } from '@/features/orders/types';
-import { orderStatusInfo } from '@/shared/api/enums';
+import { isManualPayment, orderStatusInfo, paymentMethodLabel } from '@/shared/api/enums';
 import { formatDate } from '@/shared/lib/format';
 import { Button, ButtonLink } from '@/shared/ui/Button/Button';
 import { StatusBadge } from '@/shared/ui/StatusBadge/StatusBadge';
@@ -15,22 +17,43 @@ import styles from './OrderDetails.module.css';
 import { OrderDocumentsDialog } from './OrderDocumentsDialog';
 import { OrderProgress } from './OrderProgress';
 import { OrderSummary } from './OrderSummary';
+import { PaymentInstructionsCard } from './PaymentInstructionsCard';
 
-/** What happened, in one sentence, for each status (API §6). */
+/** What happened, in one sentence, for each status (API §6, §5d). */
 function statusNote(t: TFunction<'orders'>, order: PublicOrder): string | null {
   if (order.status === 'Shipped' && order.shippingMethodCode === 'pickup') {
     return t('status.ShippedPickup');
   }
+  const transfer = order.paymentMethod === 'BankTransfer';
   switch (order.status) {
     case 'PendingPayment':
+      return transfer ? t('status.PendingTransfer') : t('status.PendingPayment');
+    case 'Cancelled':
+      if (transfer) return t('status.CancelledTransfer');
+      return order.paymentMethod === 'CashOnDelivery'
+        ? t('status.CancelledCod')
+        : t('status.Cancelled');
+    case 'Expired':
+      return transfer ? t('status.ExpiredTransfer') : t('status.Expired');
+    case 'AwaitingConfirmation':
+    case 'Confirmed':
     case 'Paid':
     case 'Shipped':
     case 'Delivered':
-    case 'Cancelled':
-    case 'Expired':
     case 'Refunded':
       return t(`status.${order.status}`);
   }
+}
+
+/** An unpaid transfer: the IBAN and deadline again, from /payment-instructions (API §5d). */
+function TransferInstructions({ lookup }: { lookup: OrderLookup }) {
+  const instructions = useQuery({
+    queryKey: ['payment-instructions', lookup.orderNumber, lookup.email] as const,
+    queryFn: () => ordersApi.paymentInstructions(lookup),
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  return instructions.data ? <PaymentInstructionsCard payment={instructions.data} /> : null;
 }
 
 function TrackingNumber({ carrier, number }: { carrier: string | null; number: string }) {
@@ -78,8 +101,10 @@ export function OrderDetails({ order, lookup, onCancelled, onStale }: OrderDetai
   const cancelRef = useRef<HTMLDialogElement>(null);
   const documentsRef = useRef<HTMLDialogElement>(null);
   const [documentsOpened, setDocumentsOpened] = useState(false);
-  const status = orderStatusInfo(order.status);
+  const status = orderStatusInfo(order.status, order.paymentMethod);
   const note = statusNote(t, order);
+  const awaitingTransfer =
+    order.status === 'PendingPayment' && order.paymentMethod === 'BankTransfer';
 
   return (
     <div className={styles.details}>
@@ -95,6 +120,8 @@ export function OrderDetails({ order, lookup, onCancelled, onStale }: OrderDetai
           </h2>
           <p className={styles.muted}>
             {t('details.placed', { date: formatDate(order.createdAtUtc) })}
+            {isManualPayment(order.paymentMethod) &&
+              ` · ${paymentMethodLabel(order.paymentMethod)}`}
           </p>
         </div>
         <StatusBadge label={status.label} tone={status.tone} />
@@ -102,6 +129,7 @@ export function OrderDetails({ order, lookup, onCancelled, onStale }: OrderDetai
 
       <OrderProgress order={order} />
       {note && <p className={styles.note}>{note}</p>}
+      {awaitingTransfer && <TransferInstructions lookup={lookup} />}
 
       {order.trackingNumber && (
         <TrackingNumber carrier={order.shippingCarrier} number={order.trackingNumber} />

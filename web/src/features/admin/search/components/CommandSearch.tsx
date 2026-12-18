@@ -10,6 +10,7 @@ import { useDebouncedValue } from '@/shared/lib/useDebouncedValue';
 import { AiTag } from '@/shared/ui/AiTag/AiTag';
 import { Icon } from '@/shared/ui/Icon/Icon';
 import { StatusBadge } from '@/shared/ui/StatusBadge/StatusBadge';
+import { adminStatusLabel } from '@/features/admin/orders/labels';
 
 import {
   type AdminSearchResult,
@@ -73,12 +74,7 @@ function OrderItem({ order }: { order: SearchOrder }) {
           {order.paidAtUtc && ` · دُفع ${formatDate(order.paidAtUtc)}`}
         </>
       }
-      end={
-        <StatusBadge
-          label={order.status === 'Paid' ? 'بانتظار الشحن' : info.label}
-          tone={info.tone}
-        />
-      }
+      end={<StatusBadge label={adminStatusLabel(order.status)} tone={info.tone} />}
     />
   );
 }

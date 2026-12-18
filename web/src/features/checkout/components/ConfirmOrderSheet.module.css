@@ -1,0 +1,185 @@
+/* «هل أنت متأكد؟»: bottom sheet on phones, centred modal from 768px. */
+.sheet {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  max-block-size: calc(100dvh - 24px);
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-start-start-radius: 24px;
+  border-start-end-radius: 24px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--sh2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet::backdrop {
+  background: rgba(20, 18, 16, 0.55);
+}
+
+.sheet[open] {
+  animation: rise 0.25s ease-out;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+.body {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 10px 18px calc(20px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.handle {
+  inline-size: 40px;
+  block-size: 4px;
+  margin-block-end: 6px;
+  border-radius: 2px;
+  background: var(--line2);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 56px;
+  border-radius: 50%;
+  background: var(--goldl);
+  color: var(--ink);
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: 26px;
+}
+
+.text {
+  max-inline-size: 42ch;
+  color: var(--ink3);
+  font-size: 14.5px;
+  line-height: 1.8;
+}
+
+.facts {
+  display: grid;
+  gap: 8px;
+  inline-size: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.facts dt {
+  color: var(--gray);
+}
+
+.facts dd {
+  font-weight: 700;
+}
+
+.amount {
+  font-size: 19px;
+}
+
+.note {
+  color: var(--green);
+  font-size: 13px;
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+  inline-size: 100%;
+}
+
+.confirm {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Fills over the 2-second lock, so the wait reads as intentional. */
+.lock {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  block-size: 3px;
+  background: rgba(255, 255, 255, 0.75);
+  animation: lock 2s linear forwards;
+}
+
+@keyframes lock {
+  from {
+    inline-size: 0;
+  }
+
+  to {
+    inline-size: 100%;
+  }
+}
+
+.spinner {
+  inline-size: 18px;
+  block-size: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-block-start-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (min-width: 768px) {
+  .sheet {
+    inline-size: min(480px, calc(100vw - 32px));
+    margin: auto;
+    border-radius: 24px;
+  }
+
+  .handle {
+    display: none;
+  }
+
+  .body {
+    padding: 28px 28px 24px;
+  }
+
+  .actions {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open] {
+    animation: none;
+  }
+
+  .lock {
+    animation-duration: 0s;
+    inline-size: 100%;
+  }
+
+  .spinner {
+    animation-duration: 2s;
+  }
+}

@@ -173,7 +173,7 @@
     "copies_few": "{{n}} نسخ",
     "copies_many": "{{n}} نسخة",
     "copies_other": "{{n}} نسخة",
-        "weeks_zero": "{{n}} أسبوع",
+    "weeks_zero": "{{n}} أسبوع",
     "weeks_one": "أسبوع واحد",
     "weeks_two": "أسبوعان",
     "weeks_few": "{{n}} أسابيع",
@@ -206,7 +206,10 @@
       "Delivered": "تم التسليم",
       "Cancelled": "ملغى",
       "Expired": "انتهت مهلة الدفع",
-      "Refunded": "مُسترد"
+      "Refunded": "مُسترد",
+      "AwaitingConfirmation": "بانتظار تأكيد المتجر",
+      "Confirmed": "مؤكَّد، قيد التجهيز",
+      "PendingTransfer": "بانتظار وصول التحويل"
     },
     "returnStatus": {
       "Requested": "بانتظار الموافقة",
@@ -243,7 +246,7 @@
       "DeliveryTooSlow": "التوصيل بطيء",
       "Other": "سبب آخر"
     },
-      "readingStatus": {
+    "readingStatus": {
       "NotStarted": "لم أبدأ بعد",
       "Reading": "أقرأ الآن",
       "Finished": "أنهيته"
@@ -252,6 +255,15 @@
       "Purchased": "اشتريته من كتاب أفندي",
       "OnTheWay": "في الطريق إليك",
       "AddedManually": "أضفته بنفسي"
+    },
+    "paymentMethod": {
+      "Card": "بطاقة",
+      "BankTransfer": "تحويل بنكي (IBAN)",
+      "CashOnDelivery": "الدفع عند الاستلام"
+    },
+    "orderChannel": {
+      "Website": "الموقع",
+      "WhatsApp": "واتساب"
     }
   },
   "validation": {
@@ -266,7 +278,7 @@
     "interests": "اختر {{n}} اهتمامات كحدٍّ أقصى",
     "mismatch": "كلمتا المرور غير متطابقتين"
   },
-    "errors": {
+  "errors": {
     "Network": "تعذّر الاتصال بالخادم. تحقّق من اتصالك بالإنترنت وحاول مجدداً.",
     "RateLimited": "محاولات كثيرة، حاول بعد دقيقة.",
     "Validation": "بعض الحقول تحتاج إلى تصحيح.",
@@ -286,7 +298,9 @@
       "PaymentGatewayFailure": "تعذّر الوصول إلى بوابة الدفع، حاول بعد قليل.",
       "PathIncomplete": "بعض كتب المسار ليست في سلتك.",
       "PathAlreadyOwned": "تملك جميع كتب هذا المسار بالفعل.",
-      "PathUnavailable": "هذا المسار غير متاح حالياً."
+      "PathUnavailable": "هذا المسار غير متاح حالياً.",
+      "PaymentMethodUnavailable": "طريقة الدفع هذه لم تعد متاحة لطلبك. اختر طريقة أخرى.",
+      "TotalChanged": "تغيّر مجموع طلبك. راجع المجموع الجديد وأكّد من جديد."
     },
     "Coupon": { "Invalid": "لا يمكن استخدام كود الخصم هذا." },
     "Order": {

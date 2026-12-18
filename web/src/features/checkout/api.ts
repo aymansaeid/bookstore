@@ -7,6 +7,7 @@ import type {
   LegalPreview,
   LegalPreviewRequest,
   MockPaymentSession,
+  PaymentMethods,
   Quote,
   QuoteProblem,
   QuoteRequest,
@@ -68,6 +69,13 @@ export const checkoutApi = {
     optionalCustomerRequest<LegalPreview>('/api/legal/checkout-preview', {
       method: 'POST',
       body,
+    }),
+
+  /** §5d: which payment methods this country and total can use. No token. */
+  paymentMethods: (countryCode: string | null, total: number | null, signal?: AbortSignal) =>
+    apiRequest<PaymentMethods>('/api/orders/payment-methods', {
+      query: { countryCode: countryCode ?? undefined, total: total ?? undefined },
+      signal,
     }),
 
   /** §5: the same key returns the same order and checkoutUrl and holds no extra stock. */
