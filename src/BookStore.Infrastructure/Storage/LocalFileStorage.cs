@@ -1,6 +1,5 @@
 ﻿using BookStore.Application.Abstractions.Storage;
 using Microsoft.Extensions.Options;
-using System.Text.RegularExpressions;
 
 namespace BookStore.Infrastructure.Storage;
 
@@ -12,22 +11,16 @@ public sealed class LocalFileStorageOptions
     public string PublicBaseUrl { get; init; } = "/uploads";
 }
 
-public sealed partial class LocalFileStorage(IOptions<LocalFileStorageOptions> options) : IFileStorage
+public sealed class LocalFileStorage(IOptions<LocalFileStorageOptions> options) : IFileStorage
 {
     private readonly LocalFileStorageOptions _options = options.Value;
 
     public async Task<StoredFile> SaveAsync(
         Stream content, string contentType, string folder, CancellationToken ct = default)
     {
-        // The key is generated here, never derived from a user-supplied
-        // filename, so path traversal and collisions are impossible.
-        var fileName = $"{Guid.NewGuid():N}{ImageValidation.ExtensionFor(contentType)}";
-        var storageKey = $"{folder}/{fileName}";
-
-        var absoluteDirectory = Path.Combine(_options.RootPath, folder);
-        Directory.CreateDirectory(absoluteDirectory);
-
-        var absolutePath = Path.Combine(absoluteDirectory, fileName);
+        var storageKey = StorageKeys.New(folder, ImageValidation.ExtensionFor(contentType));
+        var absolutePath = ResolveSafePath(storageKey);
+        Directory.CreateDirectory(Path.GetDirectoryName(absolutePath)!);
 
         await using (var fileStream = File.Create(absolutePath))
         {
@@ -65,11 +58,9 @@ public sealed partial class LocalFileStorage(IOptions<LocalFileStorageOptions> o
 
     public async Task SaveWithKeyAsync(string storageKey, Stream content, CancellationToken ct = default)
     {
-        // Server-chosen keys only, but verified anyway: lower-case segments,
-        // one extension, no "..". ResolveSafePath then confirms the final path
-        // stays inside the upload root.
-        if (!SafeKey().IsMatch(storageKey))
-            throw new ArgumentException($"Unsafe storage key '{storageKey}'.", nameof(storageKey));
+        // Server-chosen keys only, but verified anyway. ResolveSafePath then
+        // confirms the final path stays inside the upload root.
+        StorageKeys.EnsureSafe(storageKey);
 
         var absolutePath = ResolveSafePath(storageKey);
         Directory.CreateDirectory(Path.GetDirectoryName(absolutePath)!);
@@ -84,7 +75,4 @@ public sealed partial class LocalFileStorage(IOptions<LocalFileStorageOptions> o
 
         return Task.FromResult<Stream?>(File.Exists(absolutePath) ? File.OpenRead(absolutePath) : null);
     }
-
-    [GeneratedRegex("^[a-z0-9]+(/[a-z0-9-]+)+\\.[a-z0-9]+$")]
-    private static partial Regex SafeKey();
 }

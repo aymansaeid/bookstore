@@ -9,6 +9,7 @@ using BookStore.Application.Abstractions.Reviews.Queries;
 using BookStore.Application.Abstractions.Storage;
 using BookStore.Application.Payments;
 using BookStore.Infrastructure.Auth;
+using BookStore.Infrastructure.Caching;
 using BookStore.Infrastructure.Emails;
 using BookStore.Infrastructure.Health;
 using BookStore.Infrastructure.Inventory;
@@ -38,13 +39,18 @@ public static class DependencyInjection
         //Stripe.StripeConfiguration.ApiKey = configuration["Stripe:SecretKey"];
 
         services.AddSingleton<DomainEventsToOutboxInterceptor>();
+        services.AddSingleton<CatalogCache>();
+        services.AddSingleton<CatalogCacheInvalidator>();
+        services.AddSingleton<FullTextSupport>();
 
         services.AddDbContext<BookStoreDbContext>((sp, options) =>
         {
             options.UseSqlServer(configuration.GetConnectionString("BookStoreDb"), sql =>
                 sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
 
-            options.AddInterceptors(sp.GetRequiredService<DomainEventsToOutboxInterceptor>());
+            options.AddInterceptors(
+                sp.GetRequiredService<DomainEventsToOutboxInterceptor>(),
+                sp.GetRequiredService<CatalogCacheInvalidator>());
         });
 
         services.AddScoped<IBookRepository, BookRepository>();
@@ -69,8 +75,23 @@ public static class DependencyInjection
     // Fail at startup, not on the first login attempt at 2am.
     .ValidateOnStart();
 
-        services.Configure<LocalFileStorageOptions>(configuration.GetSection(LocalFileStorageOptions.SectionName));
-        services.AddSingleton<IFileStorage, LocalFileStorage>();
+        switch (configuration.GetValue<FileStorageProvider>("FileStorage:Provider"))
+        {
+            case FileStorageProvider.R2:
+                services.AddOptions<R2StorageOptions>()
+                    .Bind(configuration.GetSection(R2StorageOptions.SectionName))
+                    .Validate(o => o.IsComplete,
+                        "FileStorage:Provider is R2, so R2:AccountId, R2:Bucket, R2:AccessKeyId, R2:SecretAccessKey and " +
+                        "R2:PublicBaseUrl (https://…) are all required.")
+                    .ValidateOnStart();
+                services.AddSingleton<IFileStorage, R2FileStorage>();
+                break;
+
+            default:
+                services.Configure<LocalFileStorageOptions>(configuration.GetSection(LocalFileStorageOptions.SectionName));
+                services.AddSingleton<IFileStorage, LocalFileStorage>();
+                break;
+        }
 
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
@@ -187,8 +208,11 @@ public static class DependencyInjection
 
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IMuhaqqiqRepository, MuhaqqiqRepository>();
-        services.AddScoped<ICatalogQueries, CatalogQueries>();
-        services.AddScoped<ICatalogSearch, CatalogSearch>();
+        services.AddScoped<CatalogQueries>();
+        services.AddScoped<ICatalogQueries, CachedCatalogQueries>();
+        services.AddScoped<CatalogSearch>();
+        services.AddScoped<ICatalogSearch, CachedCatalogSearch>();
+        services.AddScoped<ISitemapQueries, SitemapQueries>();
 
         services.AddSingleton<IImageProcessor, ImageSharpProcessor>();
 
