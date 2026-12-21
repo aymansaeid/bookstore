@@ -127,7 +127,8 @@ export default function BookPage() {
 
   return (
     <div className={styles.page}>
-      <DocumentTitle title={book.title} />
+      {/* Same as the server's title (PageMetaFactory.Book): Google reads this one. */}
+      <DocumentTitle title={`${book.title} – ${book.author}`} />
       <div className="wrap">
         <Breadcrumbs items={crumbs(book, tc('ui.home'))} />
 

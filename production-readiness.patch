@@ -1,0 +1,2436 @@
+diff --git a/BookStore.slnx b/BookStore.slnx
+index 8b3ff3e..b045ec7 100644
+--- a/BookStore.slnx
++++ b/BookStore.slnx
+@@ -9,6 +9,7 @@
+     <Project Path="src/BookStore.Infrastructure/BookStore.Infrastructure.csproj" />
+   </Folder>
+   <Folder Name="/tests/">
++    <Project Path="tests/BookStore.Api.Tests/BookStore.Api.Tests.csproj" />
+     <Project Path="tests/BookStore.Application.Tests/BookStore.Application.Tests.csproj" />
+     <Project Path="tests/BookStore.Domain.Tests/BookStore.Domain.Tests.csproj" />
+   </Folder>
+diff --git a/docs/production-setup.md b/docs/production-setup.md
+new file mode 100644
+index 0000000..e2b643b
+--- /dev/null
++++ b/docs/production-setup.md
+@@ -0,0 +1,107 @@
++# Production settings
++
++Everything here is configuration. Set secrets as environment variables on the server,
++never in `appsettings.json` (`:` becomes `__`, so `R2:Bucket` is `R2__Bucket`).
++
++## Before the first Release build
++
++| What | Why |
++| --- | --- |
++| `SIXLABORS_LICENSE_KEY` or `sixlabors.lic` | ImageSharp 4 refuses to build in Release without a key. Free Community key under USD 1M revenue: https://sixlabors.com/pricing |
++| MediatR key | Runs without one, but production use requires it. Free Community key: https://mediatr.io |
++| `Jwt__SigningKey`, `CustomerJwt__SigningKey` | The values in `appsettings.json` are public. Generate new ones: `openssl rand -base64 48` (one each) |
++| `Payments__Provider=None` | Bank transfer and cash on delivery only. The app refuses to start in production with `Mock` |
++
++## 1. Visitor IP behind Docker
++
++Give the Docker network a fixed range and trust exactly that range:
++
++```yaml
++networks:
++  web:
++    ipam:
++      config: [{ subnet: 172.30.0.0/24 }]
++```
++
++```
++ReverseProxy__KnownNetworks__0=172.30.0.0/24
++```
++
++The server must be reachable **only through Cloudflare** (a tunnel, or a firewall that allows
++only Cloudflare's addresses). Otherwise a visitor can connect directly and invent an IP.
++
++If the setting is missing, the log says so once: `CF-Connecting-IP arrived from …, which is not
++a trusted proxy`.
++
++## 2. Search
++
++`dotnet ef database update` creates the full-text index. SQL Server needs its Full-Text
++component (Linux: the `mssql-server-fts` package; the plain Docker image doesn't include it).
++Without it the site works, but search is slow and the log warns.
++
++Installed Full-Text after running the migration? Run this once:
++
++```sql
++CREATE FULLTEXT CATALOG [BookStoreCatalog];
++CREATE FULLTEXT INDEX ON [dbo].[Books] ([SearchText] LANGUAGE 0)
++    KEY INDEX [PK_Books] ON [BookStoreCatalog]
++    WITH (CHANGE_TRACKING = AUTO, STOPLIST = OFF);
++```
++
++Filter counts are cached for 5 minutes and result pages for 1 minute. Admin edits clear both at
++once. The cache lives in one process: with two API servers, an edit shows on the other after at
++most those times.
++
++## 3. Pages, sitemap and robots.txt
++
++```
++Store__StorefrontBaseUrl=https://your-domain
++Storefront__IndexHtmlPath=/app/web/index.html   # the built web/dist/index.html
++Storefront__Languages__0=ar                     # same list as the web build's VITE_LANGUAGES
++```
++
++The web server serves the files in `web/dist` that exist (`/assets/*`, icons) and sends
++**everything else** to the API. The API answers `/robots.txt`, `/sitemap.xml` and every page.
++Caddy example:
++
++```
++handle /assets/* {
++    root * /srv/web
++    header Cache-Control "public, max-age=31536000, immutable"
++    file_server
++}
++@icons path /favicon.svg /favicon-32.png /apple-touch-icon.png
++handle @icons {
++    root * /srv/web
++    file_server
++}
++handle {
++    reverse_proxy api:8080
++}
++```
++
++A new storefront route needs its first path segment added to `StaticPages` in
++`StorefrontPages.cs`, or it answers 404 to search engines.
++
++After launch, add the domain in Google Search Console and submit `/sitemap.xml`.
++
++## 4. Images on Cloudflare R2
++
++In Cloudflare: create a bucket, connect a custom domain to it (for example `cdn.your-domain`),
++and create an R2 API token with *Object Read & Write* on that bucket only.
++
++```
++FileStorage__Provider=R2
++R2__AccountId=…
++R2__Bucket=…
++R2__AccessKeyId=…
++R2__SecretAccessKey=…
++R2__PublicBaseUrl=https://cdn.your-domain
++```
++
++Images uploaded before the switch: copy them once. File names stay the same, so the database
++needs no change.
++
++```
++rclone copy src/BookStore.Api/wwwroot/uploads r2:YOUR_BUCKET --header-upload "Cache-Control: public, max-age=31536000, immutable"
++```
+diff --git a/src/BookStore.Api/Controllers/SitemapController.cs b/src/BookStore.Api/Controllers/SitemapController.cs
+new file mode 100644
+index 0000000..71aa4c0
+--- /dev/null
++++ b/src/BookStore.Api/Controllers/SitemapController.cs
+@@ -0,0 +1,65 @@
++using System.Text;
++using BookStore.Api.Storefront;
++using BookStore.Application.Abstractions.Queries;
++using BookStore.Application.Common;
++using BookStore.Application.Seo;
++using BookStore.Domain.Common;
++using Microsoft.AspNetCore.Mvc;
++using Microsoft.Extensions.Options;
++
++namespace BookStore.Api.Controllers;
++
++/// What search engines read first. Always current: built from the database.
++[ApiController]
++[ApiExplorerSettings(IgnoreApi = true)]
++public sealed class SitemapController(
++    ISitemapQueries queries, IOptions<StoreOptions> store, IOptions<StorefrontOptions> storefront) : ControllerBase
++{
++    /// No Disallow for cart, checkout or account: those pages say "noindex", and a
++    /// crawler has to be allowed in to read that. /api must stay open too, because
++    /// Google runs the page's JavaScript.
++    [HttpGet("/robots.txt")]
++    public IActionResult Robots() => Cached(
++        $"User-agent: *\nDisallow: /admin\nDisallow: /api/admin\n\nSitemap: {Absolute("/sitemap.xml")}\n", "text/plain");
++
++    [HttpGet("/sitemap.xml")]
++    public async Task<IActionResult> Index(CancellationToken ct)
++    {
++        var bookFiles = (await queries.CountBooksAsync(ct) + SitemapXml.BooksPerFile - 1) / SitemapXml.BooksPerFile;
++
++        var files = Enumerable.Range(1, bookFiles).Select(n => $"/sitemaps/books-{n}.xml").Prepend("/sitemaps/pages.xml");
++        return Cached(SitemapXml.Index(files.Select(Absolute)), "application/xml");
++    }
++
++    [HttpGet("/sitemaps/pages.xml")]
++    public async Task<IActionResult> Pages(CancellationToken ct)
++    {
++        var paths = new List<string> { "/", "/search", "/paths", "/ask" };
++        paths.AddRange(Under("category", await queries.ListCategorySlugsAsync(ct)));
++        paths.AddRange(Under("muhaqqiq", await queries.ListMuhaqqiqSlugsAsync(ct)));
++        paths.AddRange(Under("paths", await queries.ListReadingPathSlugsAsync(ct)));
++
++        return Urls(paths);
++    }
++
++    [HttpGet("/sitemaps/books-{number:int:min(1):max(5000)}.xml")]
++    public async Task<IActionResult> Books(int number, CancellationToken ct)
++    {
++        var slugs = await queries.ListBookSlugsAsync((number - 1) * SitemapXml.BooksPerFile, SitemapXml.BooksPerFile, ct);
++        return slugs.Count == 0 ? NotFound() : Urls(Under("books", slugs));
++    }
++
++    private static IEnumerable<string> Under(string section, IEnumerable<string> slugs) =>
++        slugs.Select(slug => $"/{section}/{Uri.EscapeDataString(slug)}");
++
++    private IActionResult Urls(IEnumerable<string> paths) =>
++        Cached(SitemapXml.Urls(store.Value, storefront.Value.LiveLanguages, paths), "application/xml");
++
++    private string Absolute(string path) => StorefrontLinks.For(store.Value, Languages.Default, path);
++
++    private ContentResult Cached(string content, string contentType)
++    {
++        Response.Headers.CacheControl = "public, max-age=3600";
++        return Content(content, contentType, Encoding.UTF8);
++    }
++}
+diff --git a/src/BookStore.Api/Extensions/ReverseProxyExtensions.cs b/src/BookStore.Api/Extensions/ReverseProxyExtensions.cs
+new file mode 100644
+index 0000000..dc816c1
+--- /dev/null
++++ b/src/BookStore.Api/Extensions/ReverseProxyExtensions.cs
+@@ -0,0 +1,92 @@
++using System.Net;
++using Microsoft.AspNetCore.HttpOverrides;
++
++namespace BookStore.Api.Extensions;
++
++/// Who is allowed to tell us the visitor's real IP.
++public sealed class ReverseProxyOptions
++{
++    public const string SectionName = "ReverseProxy";
++
++    /// The header carrying the visitor's IP. Cloudflare overwrites
++    /// CF-Connecting-IP on every request, so a visitor can't fake it as long as
++    /// the server is only reachable THROUGH Cloudflare (tunnel or firewall).
++    public string ClientIpHeader { get; init; } = "CF-Connecting-IP";
++
++    /// Single proxy addresses, e.g. "172.30.0.10".
++    public string[] KnownProxies { get; init; } = [];
++
++    /// Networks in CIDR form, e.g. the Docker network "172.30.0.0/24".
++    public string[] KnownNetworks { get; init; } = [];
++}
++
++/// Without this, every visitor behind Docker looks like one IP (the proxy
++/// container), and "10 checkouts per minute per IP" becomes 10 for the whole shop.
++public static class ReverseProxyExtensions
++{
++    public static IServiceCollection AddReverseProxySupport(this IServiceCollection services, IConfiguration configuration)
++    {
++        var proxy = configuration.GetSection(ReverseProxyOptions.SectionName).Get<ReverseProxyOptions>()
++                    ?? new ReverseProxyOptions();
++
++        // Parsed here, not lazily: a typo must stop the app at startup, not
++        // silently put every customer in one rate-limit bucket.
++        var proxies = proxy.KnownProxies.Select(ParseAddress).ToList();
++        var networks = proxy.KnownNetworks.Select(ParseNetwork).ToList();
++
++        services.Configure<ForwardedHeadersOptions>(options =>
++        {
++            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
++            options.ForwardedForHeaderName = proxy.ClientIpHeader;
++
++            // Added to the loopback defaults, so local development keeps working.
++            foreach (var address in proxies)
++                options.KnownProxies.Add(address);
++            foreach (var network in networks)
++                options.KnownIPNetworks.Add(network);
++        });
++
++        return services;
++    }
++
++    public static IApplicationBuilder UseReverseProxySupport(this WebApplication app)
++    {
++        app.UseForwardedHeaders();
++
++        var header = app.Configuration.GetSection(ReverseProxyOptions.SectionName)
++            .Get<ReverseProxyOptions>()?.ClientIpHeader ?? new ReverseProxyOptions().ClientIpHeader;
++        var warned = 0;
++
++        // The middleware above removes the header once it trusts the sender. Still
++        // there means the proxy isn't listed: say so once, clearly, in the logs.
++        return app.Use((context, next) =>
++        {
++            if (context.Request.Headers.ContainsKey(header) && Interlocked.Exchange(ref warned, 1) == 0)
++            {
++                app.Logger.LogWarning(
++                    "{Header} arrived from {RemoteIp}, which is not a trusted proxy, so it was ignored and all visitors " +
++                    "behind it share one rate limit. If that is your reverse proxy, add it to ReverseProxy:KnownNetworks.",
++                    header, context.Connection.RemoteIpAddress);
++            }
++
++            return next();
++        });
++    }
++
++    private static IPAddress ParseAddress(string value) =>
++        IPAddress.TryParse(value, out var address)
++            ? address
++            : throw new InvalidOperationException($"ReverseProxy:KnownProxies: '{value}' is not an IP address.");
++
++    private static System.Net.IPNetwork ParseNetwork(string value)
++    {
++        if (!System.Net.IPNetwork.TryParse(value, out var network))
++            throw new InvalidOperationException(
++                $"ReverseProxy:KnownNetworks: '{value}' is not a network like 172.30.0.0/24.");
++
++        // Trusting every address would let any visitor pick their own IP.
++        return network.PrefixLength > 0
++            ? network
++            : throw new InvalidOperationException("ReverseProxy:KnownNetworks must not trust the whole internet (/0).");
++    }
++}
+diff --git a/src/BookStore.Api/Program.cs b/src/BookStore.Api/Program.cs
+index 5b35e03..1983a15 100644
+--- a/src/BookStore.Api/Program.cs
++++ b/src/BookStore.Api/Program.cs
+@@ -1,6 +1,7 @@
+ ﻿using BookStore.Api.Common;
+ using BookStore.Api.Extensions;
+ using BookStore.Api.OpenApi;
++using BookStore.Api.Storefront;
+ using BookStore.Application;
+ using BookStore.Application.Abstractions;
+ using BookStore.Application.Common;
+@@ -16,7 +17,6 @@ using Serilog;
+ using System.Text.Json.Serialization;
+ using System.Threading.RateLimiting;
+ using BookStore.Domain.Common;
+-using Microsoft.AspNetCore.HttpOverrides;
+ 
+ // Bootstrap logger: captures failures that happen before configuration is
+ // even loaded (bad appsettings, failed options validation).
+@@ -71,16 +71,10 @@ try
+         "Loyalty tiers must satisfy 0 < Silver < Gold.")
+     .ValidateOnStart();
+ 
+-    // Behind Cloudflare Tunnel → Vite proxy → API, all on this machine.
+-    // Cloudflare puts the visitor's real IP in CF-Connecting-IP (and overwrites
+-    // any value a client sends), so rate limits and logs see real visitors
+-    // instead of 127.0.0.1. Trusted only from loopback (the default), i.e. from
+-    // the local Vite proxy.
+-    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+-    {
+-        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+-        options.ForwardedForHeaderName = "CF-Connecting-IP";
+-    });
++    builder.Services.Configure<StorefrontOptions>(builder.Configuration.GetSection(StorefrontOptions.SectionName));
++
++    // Rate limits and logs must see the visitor's IP, not the proxy's.
++    builder.Services.AddReverseProxySupport(builder.Configuration);
+ 
+     builder.Services.AddRateLimiter(options =>
+     {
+@@ -108,7 +102,7 @@ try
+     var app = builder.Build();
+ 
+     // First in the pipeline: logging and rate limiting must see the real IP.
+-    app.UseForwardedHeaders();
++    app.UseReverseProxySupport();
+ 
+     await app.Services.SeedInitialAdminAsync();
+     // The pre-information form and contract in Arabic, English and Turkish (never overwrites).
+@@ -168,6 +162,7 @@ try
+ 
+     app.MapControllers();
+     app.MapBookStoreHealthChecks();
++    app.MapStorefrontPages();
+ 
+     var paymentOptions = app.Services.GetRequiredService<IOptions<PaymentOptions>>().Value;
+     if (paymentOptions.Provider == PaymentProvider.Mock)
+diff --git a/src/BookStore.Api/Storefront/StorefrontOptions.cs b/src/BookStore.Api/Storefront/StorefrontOptions.cs
+new file mode 100644
+index 0000000..64834cd
+--- /dev/null
++++ b/src/BookStore.Api/Storefront/StorefrontOptions.cs
+@@ -0,0 +1,24 @@
++using BookStore.Domain.Common;
++
++namespace BookStore.Api.Storefront;
++
++public sealed class StorefrontOptions
++{
++    public const string SectionName = "Storefront";
++
++    /// The built web/dist/index.html. Empty (development): Vite serves the pages
++    /// and the API answers only /api, the sitemap and robots.txt.
++    public string IndexHtmlPath { get; init; } = string.Empty;
++
++    /// Languages live on the storefront. Keep equal to the web build's VITE_LANGUAGES.
++    public string[] Languages { get; init; } = ["ar"];
++
++    /// Arabic first: it's always on, and the default for search engines.
++    public IReadOnlyList<Language> LiveLanguages =>
++        Languages.Where(code => Domain.Common.Languages.TryParse(code, out _))
++            .Select(code => Domain.Common.Languages.ParseOrDefault(code))
++            .Append(Language.Ar)
++            .Distinct()
++            .Order()
++            .ToList();
++}
+diff --git a/src/BookStore.Api/Storefront/StorefrontPages.cs b/src/BookStore.Api/Storefront/StorefrontPages.cs
+new file mode 100644
+index 0000000..1a500d2
+--- /dev/null
++++ b/src/BookStore.Api/Storefront/StorefrontPages.cs
+@@ -0,0 +1,105 @@
++using BookStore.Application.Books.Queries;
++using BookStore.Application.Catalog.Queries;
++using BookStore.Application.Common;
++using BookStore.Application.ReadingPaths;
++using BookStore.Application.Seo;
++using BookStore.Domain.Common;
++using MediatR;
++using Microsoft.Extensions.Options;
++
++namespace BookStore.Api.Storefront;
++
++/// Serves the storefront's pages: the same React app everywhere, plus the title,
++/// description and preview image of the page being opened.
++public static class StorefrontPages
++{
++    /// First path segment of every page in web/src/app/routes.tsx, and its title if
++    /// search engines may list it. Anything else is a real 404.
++    private static readonly Dictionary<string, (string Ar, string En, string Tr)?> StaticPages = new(StringComparer.Ordinal)
++    {
++        ["search"] = ("المكتبة", "Library", "Kütüphane"),
++        ["paths"] = ("مسارات القراءة", "Reading paths", "Okuma yolları"),
++        ["ask"] = ("اسأل أفندي", "Ask Efendi", "Efendi'ye sor"),
++        ["legal"] = null, ["cart"] = null, ["checkout"] = null, ["track"] = null, ["returns"] = null,
++        ["notify-me"] = null, ["account"] = null, ["login"] = null, ["register"] = null,
++        ["forgot-password"] = null, ["reset-password"] = null, ["verify-email"] = null, ["admin"] = null
++    };
++
++    public static void MapStorefrontPages(this WebApplication app)
++    {
++        var options = app.Services.GetRequiredService<IOptions<StorefrontOptions>>().Value;
++        if (string.IsNullOrWhiteSpace(options.IndexHtmlPath))
++            return;
++
++        // Read once at startup: a missing file stops a broken deployment right away.
++        var indexHtml = File.ReadAllText(Path.Combine(app.Environment.ContentRootPath, options.IndexHtmlPath));
++        var languages = options.LiveLanguages;
++
++        app.MapFallback(async (HttpContext http, ISender sender, IOptions<StoreOptions> store) =>
++        {
++            // An unknown API address must stay a plain 404, not a web page.
++            if (http.Request.Path.StartsWithSegments("/api") || http.Request.Path.StartsWithSegments("/uploads")
++                || http.Request.Path.StartsWithSegments("/health"))
++                return Results.NotFound();
++
++            if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method))
++                return Results.StatusCode(StatusCodes.Status405MethodNotAllowed);
++
++            var (language, path) = StorefrontPath.Split(http.Request.Path.Value);
++            var meta = await ResolveAsync(
++                new PageMetaFactory(store.Value, language), sender, language, path, http.Request.QueryString.HasValue,
++                http.RequestAborted);
++
++            // React sends visitors on a language that isn't live to the Arabic page.
++            if (!languages.Contains(language))
++                meta = meta with { CanonicalUrl = null };
++
++            // The page names its script files by hash, which change on every release.
++            http.Response.Headers.CacheControl = "no-cache";
++
++            return Results.Content(
++                StorefrontHtml.Render(indexHtml, meta, store.Value.NameIn(language)),
++                "text/html; charset=utf-8",
++                statusCode: meta.Exists ? StatusCodes.Status200OK : StatusCodes.Status404NotFound);
++        }).ExcludeFromDescription();
++    }
++
++    private static async Task<PageMeta> ResolveAsync(
++        PageMetaFactory factory, ISender sender, Language language, string path, bool hasQuery, CancellationToken ct)
++    {
++        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
++
++        switch (segments)
++        {
++            case []:
++                return factory.Home();
++
++            case ["books", var slug]:
++                var book = await sender.Send(new GetPublicBookBySlugQuery(slug), ct);
++                return book.IsSuccess ? factory.Book(book.Value) : factory.NotFound();
++
++            case ["category", var slug]:
++                var category = await sender.Send(new GetCategoryBySlugQuery(slug), ct);
++                return category.IsSuccess ? factory.Category(category.Value) : factory.NotFound();
++
++            case ["muhaqqiq", var slug]:
++                var muhaqqiq = await sender.Send(new GetMuhaqqiqBySlugQuery(slug), ct);
++                return muhaqqiq.IsSuccess ? factory.Muhaqqiq(muhaqqiq.Value) : factory.NotFound();
++
++            case ["paths", var slug]:
++                var readingPath = await sender.Send(new GetReadingPathBySlugQuery(slug, CustomerId: null), ct);
++                return readingPath.IsSuccess ? factory.ReadingPath(readingPath.Value.Summary) : factory.NotFound();
++        }
++
++        if (!StaticPages.TryGetValue(segments[0], out var titles))
++            return factory.NotFound();
++
++        if (titles is not { } t)
++            return factory.Static(path, title: null, indexable: false);
++
++        var title = language switch { Language.En => t.En, Language.Tr => t.Tr, _ => t.Ar };
++
++        // Filter and search combinations are endless: only the plain page is listed.
++        return factory.Static("/" + segments[0], title, indexable: segments.Length == 1 && !hasQuery);
++    }
++}
+diff --git a/src/BookStore.Api/appsettings.json b/src/BookStore.Api/appsettings.json
+index fa80b97..65fc85b 100644
+--- a/src/BookStore.Api/appsettings.json
++++ b/src/BookStore.Api/appsettings.json
+@@ -21,6 +21,23 @@
+   "Cors": {
+     "AllowedOrigins": [ "http://localhost:3000", "http://localhost:5173" ]
+   },
++  "ReverseProxy": {
++    "ClientIpHeader": "CF-Connecting-IP",
++    "KnownProxies": [],
++    "KnownNetworks": []
++  },
++  "Storefront": {
++    "IndexHtmlPath": "",
++    "Languages": [ "ar" ]
++  },
++  "FileStorage": {
++    "Provider": "Local"
++  },
++  "R2": {
++    "AccountId": "",
++    "Bucket": "",
++    "PublicBaseUrl": ""
++  },
+   "LocalFileStorage": {
+     "RootPath": "wwwroot/uploads",
+     "PublicBaseUrl": "/uploads"
+diff --git a/src/BookStore.Application/Abstractions/Queries/ISitemapQueries.cs b/src/BookStore.Application/Abstractions/Queries/ISitemapQueries.cs
+new file mode 100644
+index 0000000..0595292
+--- /dev/null
++++ b/src/BookStore.Application/Abstractions/Queries/ISitemapQueries.cs
+@@ -0,0 +1,14 @@
++namespace BookStore.Application.Abstractions.Queries;
++
++/// Slugs of everything publicly visible, for the sitemap.
++public interface ISitemapQueries
++{
++    Task<int> CountBooksAsync(CancellationToken ct = default);
++
++    /// Ordered by id, so a book stays in the same file as the catalog grows.
++    Task<IReadOnlyList<string>> ListBookSlugsAsync(int skip, int take, CancellationToken ct = default);
++
++    Task<IReadOnlyList<string>> ListCategorySlugsAsync(CancellationToken ct = default);
++    Task<IReadOnlyList<string>> ListMuhaqqiqSlugsAsync(CancellationToken ct = default);
++    Task<IReadOnlyList<string>> ListReadingPathSlugsAsync(CancellationToken ct = default);
++}
+diff --git a/src/BookStore.Application/Common/Localization/RequestLanguage.cs b/src/BookStore.Application/Common/Localization/RequestLanguage.cs
+index cd21258..dc8a483 100644
+--- a/src/BookStore.Application/Common/Localization/RequestLanguage.cs
++++ b/src/BookStore.Application/Common/Localization/RequestLanguage.cs
+@@ -1,4 +1,5 @@
+-﻿using BookStore.Domain.Common;
++﻿using BookStore.Application.Seo;
++using BookStore.Domain.Common;
+ 
+ namespace BookStore.Application.Common.Localization;
+ 
+@@ -6,8 +7,16 @@ public static class RequestLanguage
+ {
+     /// Admin endpoints are always Arabic: the admin panel is Arabic-only and a
+     /// browser default ("en-US") must not turn admin search results English.
++    ///
++    /// Storefront pages say their language in the address (/en/books/…): a crawler
++    /// or a shared link must get the same page whatever the browser prefers.
+     public static Language Resolve(string? path, string? acceptLanguage) =>
+-        IsAdminPath(path) ? Languages.Default : AcceptLanguage.Resolve(acceptLanguage);
++        IsAdminPath(path) ? Languages.Default
++        : IsApiPath(path) ? AcceptLanguage.Resolve(acceptLanguage)
++        : StorefrontPath.Split(path).Language;
++
++    private static bool IsApiPath(string? path) =>
++        path is null || path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
+ 
+     public static bool IsAdminPath(string? path) =>
+         path is not null
+diff --git a/src/BookStore.Application/Seo/PageMeta.cs b/src/BookStore.Application/Seo/PageMeta.cs
+new file mode 100644
+index 0000000..498fe42
+--- /dev/null
++++ b/src/BookStore.Application/Seo/PageMeta.cs
+@@ -0,0 +1,26 @@
++using BookStore.Domain.Common;
++
++namespace BookStore.Application.Seo;
++
++/// What search engines and link previews (WhatsApp, X, Facebook) read about one
++/// storefront page. They get it in the HTML itself: most previews never run
++/// JavaScript, so tags added by React would be invisible to them.
++public sealed record PageMeta(Language Language, string Title)
++{
++    /// Null keeps the default description from index.html.
++    public string? Description { get; init; }
++
++    /// Null for pages that must not be indexed.
++    public string? CanonicalUrl { get; init; }
++
++    /// Absolute URL.
++    public string? ImageUrl { get; init; }
++
++    public string OpenGraphType { get; init; } = "website";
++
++    /// schema.org objects, one script tag each.
++    public IReadOnlyList<object> StructuredData { get; init; } = [];
++
++    /// False: the page answers with a real 404, not a "200 OK, not found" page.
++    public bool Exists { get; init; } = true;
++}
+diff --git a/src/BookStore.Application/Seo/PageMetaFactory.cs b/src/BookStore.Application/Seo/PageMetaFactory.cs
+new file mode 100644
+index 0000000..5f282c2
+--- /dev/null
++++ b/src/BookStore.Application/Seo/PageMetaFactory.cs
+@@ -0,0 +1,217 @@
++using System.Globalization;
++using BookStore.Application.Books;
++using BookStore.Application.Catalog;
++using BookStore.Application.Common;
++using BookStore.Application.ReadingPaths;
++using BookStore.Domain.Common;
++
++namespace BookStore.Application.Seo;
++
++/// Titles, descriptions and structured data per page type. Page titles must
++/// match the storefront's <DocumentTitle>: Google reads the title after React
++/// has rendered.
++public sealed class PageMetaFactory(StoreOptions store, Language language)
++{
++    private const int MaxDescriptionLength = 160;
++
++    /// Shorter book descriptions say too little for a search result: compose one.
++    private const int MinDescriptionLength = 70;
++
++    private string StoreName => store.NameIn(language);
++
++    public PageMeta Home() => new(language, language == Language.Ar ? $"{StoreName} · Kitap Efendi" : StoreName)
++    {
++        Description = Pick(
++            null, // index.html already has the Arabic one
++            $"{StoreName}: the home of classical Arabic heritage books in Istanbul, in verified scholarly editions.",
++            $"{StoreName}: İstanbul'da klasik Arapça ilim eserlerinin tahkikli baskıları."),
++        CanonicalUrl = Url("/"),
++        ImageUrl = Url("/apple-touch-icon.png", localized: false),
++        StructuredData =
++        [
++            new Dictionary<string, object?>
++            {
++                ["@context"] = "https://schema.org",
++                ["@type"] = "BookStore",
++                ["name"] = StoreName,
++                ["url"] = Url("/")
++            }
++        ]
++    };
++
++    /// A fixed page such as /paths. `title` null: the site name alone.
++    public PageMeta Static(string path, string? title, bool indexable) => new(language, WithStore(title))
++    {
++        CanonicalUrl = indexable ? Url(path) : null
++    };
++
++    public PageMeta NotFound() => new(language, StoreName) { Exists = false };
++
++    public PageMeta Book(PublicBookDto book)
++    {
++        var url = Url($"/books/{Uri.EscapeDataString(book.Slug)}");
++        var image = Absolute(book.CoverImageUrl);
++        var description = Summarize(book.Description);
++
++        if (description is null || description.Length < MinDescriptionLength)
++            description = Summarize(ComposeBookDescription(book));
++
++        return new PageMeta(language, WithStore($"{book.Title} – {book.Author}"))
++        {
++            Description = description,
++            CanonicalUrl = url,
++            ImageUrl = image,
++            OpenGraphType = "book",
++            StructuredData = [BookData(book, url, image, description), Breadcrumbs(book, url)]
++        };
++    }
++
++    public PageMeta Category(PublicCategoryDto category) => new(language, WithStore(category.Name))
++    {
++        Description = Summarize(category.Description) ?? Pick(
++            $"تصفّح كتب {category.Name} المحققة في {StoreName}.",
++            $"Browse {category.Name} books in verified editions at {StoreName}.",
++            $"{StoreName}'de {category.Name} alanındaki tahkikli eserleri inceleyin."),
++        CanonicalUrl = Url($"/category/{Uri.EscapeDataString(category.Slug)}")
++    };
++
++    public PageMeta Muhaqqiq(PublicMuhaqqiqDto muhaqqiq) => new(language, WithStore(muhaqqiq.Name))
++    {
++        Description = Summarize(muhaqqiq.Bio) ?? Pick(
++            $"الكتب التي حققها {muhaqqiq.Name} والمتوفرة في {StoreName}.",
++            $"Books edited by {muhaqqiq.Name}, available at {StoreName}.",
++            $"{muhaqqiq.Name} tarafından tahkik edilen eserler {StoreName}'de."),
++        CanonicalUrl = Url($"/muhaqqiq/{Uri.EscapeDataString(muhaqqiq.Slug)}"),
++        OpenGraphType = "profile"
++    };
++
++    public PageMeta ReadingPath(ReadingPathSummaryDto path) => new(language, WithStore(path.Title))
++    {
++        Description = Summarize(path.Description),
++        CanonicalUrl = Url($"/paths/{Uri.EscapeDataString(path.Slug)}"),
++        ImageUrl = Absolute(path.Covers.FirstOrDefault()?.CoverThumbnailUrl)
++    };
++
++    /// One line of plain text, cut at a word, never in the middle of one.
++    public static string? Summarize(string? text, int maxLength = MaxDescriptionLength)
++    {
++        if (string.IsNullOrWhiteSpace(text))
++            return null;
++
++        var line = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
++        if (line.Length <= maxLength)
++            return line;
++
++        var cut = line.LastIndexOf(' ', maxLength - 1);
++        return line[..(cut > 0 ? cut : maxLength - 1)].TrimEnd(' ', '،', ',', '.', '؛', ';', ':') + "…";
++    }
++
++    private string ComposeBookDescription(PublicBookDto book)
++    {
++        var editors = string.Join(Pick("، ", ", ", ", "), book.Muhaqqiqs.Select(m => m.Name));
++
++        var facts = new List<string?>
++        {
++            Pick($"«{book.Title}» تأليف {book.Author}", $"{book.Title} by {book.Author}", $"{book.Title}, {book.Author}"),
++            editors.Length == 0 ? null : Pick($"تحقيق {editors}", $"edited by {editors}", $"tahkik: {editors}"),
++            book.Volumes is > 1 ? Pick($"عدد المجلدات: {book.Volumes}", $"{book.Volumes} volumes", $"{book.Volumes} cilt") : null,
++            book.Publisher
++        };
++
++        var separator = Pick("، ", ", ", ", ")!;
++        return string.Join(separator, facts.Where(f => !string.IsNullOrWhiteSpace(f))) + ". "
++               + Pick($"اطلبه من {StoreName}.", $"Order it from {StoreName}.", $"{StoreName}'den sipariş verin.")
++               + (string.IsNullOrWhiteSpace(book.Description) ? "" : " " + book.Description);
++    }
++
++    private Dictionary<string, object?> BookData(PublicBookDto book, string url, string? image, string? description)
++    {
++        var data = new Dictionary<string, object?>
++        {
++            ["@context"] = "https://schema.org",
++            ["@type"] = new[] { "Product", "Book" },
++            ["name"] = book.Title,
++            ["author"] = new Dictionary<string, object?> { ["@type"] = "Person", ["name"] = book.Author },
++            ["url"] = url,
++            ["inLanguage"] = book.Language,
++            ["numberOfPages"] = book.PageCount,
++            ["offers"] = new Dictionary<string, object?>
++            {
++                ["@type"] = "Offer",
++                ["url"] = url,
++                ["price"] = book.Price.ToString("0.00", CultureInfo.InvariantCulture),
++                ["priceCurrency"] = book.Currency,
++                ["availability"] = book.InStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
++                ["itemCondition"] = "https://schema.org/NewCondition"
++            }
++        };
++
++        if (description is not null) data["description"] = description;
++        if (image is not null) data["image"] = image;
++        if (!string.IsNullOrWhiteSpace(book.Isbn)) data["isbn"] = book.Isbn;
++        if (!string.IsNullOrWhiteSpace(book.Publisher))
++            data["publisher"] = new Dictionary<string, object?> { ["@type"] = "Organization", ["name"] = book.Publisher };
++
++        // Google rejects a rating with no reviews behind it.
++        if (book is { ReviewCount: > 0, AverageRating: { } rating })
++        {
++            data["aggregateRating"] = new Dictionary<string, object?>
++            {
++                ["@type"] = "AggregateRating",
++                ["ratingValue"] = rating.ToString("0.0", CultureInfo.InvariantCulture),
++                ["reviewCount"] = book.ReviewCount
++            };
++        }
++
++        return data;
++    }
++
++    private Dictionary<string, object?> Breadcrumbs(PublicBookDto book, string url)
++    {
++        var items = new List<(string Name, string Url)> { (Pick("الرئيسية", "Home", "Ana sayfa")!, Url("/")) };
++
++        if (book.Category is { } category)
++        {
++            if (category.Parent is { } parent)
++                items.Add((parent.Name, Url($"/category/{Uri.EscapeDataString(parent.Slug)}")));
++            items.Add((category.Name, Url($"/category/{Uri.EscapeDataString(category.Slug)}")));
++        }
++
++        items.Add((book.Title, url));
++
++        return new Dictionary<string, object?>
++        {
++            ["@context"] = "https://schema.org",
++            ["@type"] = "BreadcrumbList",
++            ["itemListElement"] = items.Select((item, index) => new Dictionary<string, object?>
++            {
++                ["@type"] = "ListItem",
++                ["position"] = index + 1,
++                ["name"] = item.Name,
++                ["item"] = item.Url
++            }).ToList()
++        };
++    }
++
++    private string WithStore(string? title) => string.IsNullOrWhiteSpace(title) ? StoreName : $"{title} · {StoreName}";
++
++    private string Url(string path, bool localized = true)
++    {
++        // "/en", not "/en/": the same address the storefront links to.
++        if (localized && path == "/" && language.IsTranslatable())
++            return StorefrontLinks.For(store, Language.Ar, language.UrlPrefix());
++
++        return StorefrontLinks.For(store, localized ? language : Language.Ar, path);
++    }
++
++    /// Local uploads are "/uploads/…"; R2 images already have a full address.
++    private string? Absolute(string? url) =>
++        string.IsNullOrWhiteSpace(url) ? null : url.StartsWith('/') ? Url(url, localized: false) : url;
++
++    private string? Pick(string? ar, string? en, string? tr) => language switch
++    {
++        Language.En => en,
++        Language.Tr => tr,
++        _ => ar
++    };
++}
+diff --git a/src/BookStore.Application/Seo/SitemapXml.cs b/src/BookStore.Application/Seo/SitemapXml.cs
+new file mode 100644
+index 0000000..ad4fa60
+--- /dev/null
++++ b/src/BookStore.Application/Seo/SitemapXml.cs
+@@ -0,0 +1,86 @@
++using System.Text;
++using System.Xml;
++using BookStore.Application.Common;
++using BookStore.Domain.Common;
++
++namespace BookStore.Application.Seo;
++
++/// Sitemap files (sitemaps.org). `paths` are storefront paths without a language
++/// prefix, already encoded.
++public static class SitemapXml
++{
++    /// The format allows 50,000 addresses and 50 MB per file. Every address also
++    /// lists its other languages, and encoded Arabic is long: about 3 KB per page.
++    public const int BooksPerFile = 2_000;
++
++    private const string Ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
++    private const string Xhtml = "http://www.w3.org/1999/xhtml";
++
++    public static string Index(IEnumerable<string> fileUrls) => Write(xml =>
++    {
++        xml.WriteStartElement("sitemapindex", Ns);
++        foreach (var url in fileUrls)
++        {
++            xml.WriteStartElement("sitemap", Ns);
++            xml.WriteElementString("loc", Ns, url);
++            xml.WriteEndElement();
++        }
++        xml.WriteEndElement();
++    });
++
++    public static string Urls(StoreOptions store, IReadOnlyList<Language> languages, IEnumerable<string> paths) => Write(xml =>
++    {
++        xml.WriteStartElement("urlset", Ns);
++        if (languages.Count > 1)
++            xml.WriteAttributeString("xmlns", "xhtml", null, Xhtml);
++
++        foreach (var path in paths)
++        {
++            var versions = languages.Select(l => (Language: l, Url: PageUrl(store, l, path))).ToList();
++
++            foreach (var version in versions)
++            {
++                xml.WriteStartElement("url", Ns);
++                xml.WriteElementString("loc", Ns, version.Url);
++
++                if (versions.Count > 1)
++                {
++                    foreach (var alternate in versions)
++                        WriteAlternate(xml, alternate.Language.Code(), alternate.Url);
++                    WriteAlternate(xml, "x-default", versions[0].Url);
++                }
++
++                xml.WriteEndElement();
++            }
++        }
++
++        xml.WriteEndElement();
++    });
++
++    private static string PageUrl(StoreOptions store, Language language, string path) =>
++        path == "/" && language.IsTranslatable()
++            ? StorefrontLinks.For(store, Languages.Default, language.UrlPrefix())
++            : StorefrontLinks.For(store, language, path);
++
++    private static void WriteAlternate(XmlWriter xml, string code, string url)
++    {
++        xml.WriteStartElement("xhtml", "link", Xhtml);
++        xml.WriteAttributeString("rel", "alternate");
++        xml.WriteAttributeString("hreflang", code);
++        xml.WriteAttributeString("href", url);
++        xml.WriteEndElement();
++    }
++
++    private static string Write(Action<XmlWriter> content)
++    {
++        using var text = new Utf8StringWriter();
++        using (var xml = XmlWriter.Create(text))
++            content(xml);
++        return text.ToString();
++    }
++
++    private sealed class Utf8StringWriter : StringWriter
++    {
++        public override Encoding Encoding => Encoding.UTF8;
++    }
++}
+diff --git a/src/BookStore.Application/Seo/StorefrontHtml.cs b/src/BookStore.Application/Seo/StorefrontHtml.cs
+new file mode 100644
+index 0000000..7b22f82
+--- /dev/null
++++ b/src/BookStore.Application/Seo/StorefrontHtml.cs
+@@ -0,0 +1,78 @@
++using System.Text;
++using System.Text.Encodings.Web;
++using System.Text.Json;
++using System.Text.RegularExpressions;
++using System.Text.Unicode;
++using BookStore.Domain.Common;
++
++namespace BookStore.Application.Seo;
++
++/// Puts a page's meta tags into the storefront's built index.html.
++public static partial class StorefrontHtml
++{
++    // Arabic stays readable Arabic; anything that could close a tag is escaped.
++    private static readonly HtmlEncoder Html = HtmlEncoder.Create(UnicodeRanges.All);
++    private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.Create(UnicodeRanges.All) };
++
++    public static string Render(string indexHtml, PageMeta meta, string siteName)
++    {
++        // MatchEvaluator, not a replacement string: "$1" in a title is just text.
++        var html = TitleTag().Replace(indexHtml, _ => $"<title>{Html.Encode(meta.Title)}</title>", 1);
++
++        if (meta.Description is not null)
++            html = DescriptionTag().Replace(html, _ => Tag("name", "description", meta.Description), 1);
++
++        if (meta.Language != Languages.Default)
++        {
++            var direction = meta.Language.IsRightToLeft() ? "rtl" : "ltr";
++            html = HtmlTag().Replace(html, _ => $"<html lang=\"{meta.Language.Code()}\" dir=\"{direction}\">", 1);
++        }
++
++        var end = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
++        return end < 0 ? html : html.Insert(end, HeadTags(meta, siteName));
++    }
++
++    private static string HeadTags(PageMeta meta, string siteName)
++    {
++        var head = new StringBuilder();
++
++        if (meta.CanonicalUrl is null || !meta.Exists)
++            return head.AppendLine(Tag("name", "robots", "noindex")).ToString();
++
++        head.AppendLine($"<link rel=\"canonical\" href=\"{Html.Encode(meta.CanonicalUrl)}\" />");
++        head.AppendLine(Tag("property", "og:site_name", siteName));
++        head.AppendLine(Tag("property", "og:type", meta.OpenGraphType));
++        head.AppendLine(Tag("property", "og:title", meta.Title));
++        head.AppendLine(Tag("property", "og:url", meta.CanonicalUrl));
++        head.AppendLine(Tag("property", "og:locale", meta.Language switch
++        {
++            Language.En => "en_GB",
++            Language.Tr => "tr_TR",
++            _ => "ar_AR"
++        }));
++
++        if (meta.Description is not null)
++            head.AppendLine(Tag("property", "og:description", meta.Description));
++        if (meta.ImageUrl is not null)
++            head.AppendLine(Tag("property", "og:image", meta.ImageUrl));
++
++        head.AppendLine(Tag("name", "twitter:card", meta.ImageUrl is null ? "summary" : "summary_large_image"));
++
++        foreach (var data in meta.StructuredData)
++            head.AppendLine($"<script type=\"application/ld+json\">{JsonSerializer.Serialize(data, Json)}</script>");
++
++        return head.ToString();
++    }
++
++    private static string Tag(string attribute, string name, string content) =>
++        $"<meta {attribute}=\"{name}\" content=\"{Html.Encode(content)}\" />";
++
++    [GeneratedRegex("<title>.*?</title>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
++    private static partial Regex TitleTag();
++
++    [GeneratedRegex("<meta\\s+name=\"description\".*?/?>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
++    private static partial Regex DescriptionTag();
++
++    [GeneratedRegex("<html[^>]*>", RegexOptions.IgnoreCase)]
++    private static partial Regex HtmlTag();
++}
+diff --git a/src/BookStore.Application/Seo/StorefrontPath.cs b/src/BookStore.Application/Seo/StorefrontPath.cs
+new file mode 100644
+index 0000000..e16a1d4
+--- /dev/null
++++ b/src/BookStore.Application/Seo/StorefrontPath.cs
+@@ -0,0 +1,23 @@
++using BookStore.Domain.Common;
++
++namespace BookStore.Application.Seo;
++
++/// "/en/books/x" → English, "/books/x". The storefront's splitLanguage() in C#.
++public static class StorefrontPath
++{
++    public static (Language Language, string Path) Split(string? path)
++    {
++        path = string.IsNullOrEmpty(path) ? "/" : path;
++
++        foreach (var language in Languages.Translatable)
++        {
++            var prefix = language.UrlPrefix();
++            if (path == prefix)
++                return (language, "/");
++            if (path.StartsWith(prefix + "/", StringComparison.Ordinal))
++                return (language, path[prefix.Length..]);
++        }
++
++        return (Languages.Default, path);
++    }
++}
+diff --git a/src/BookStore.Infrastructure/BookStore.Infrastructure.csproj b/src/BookStore.Infrastructure/BookStore.Infrastructure.csproj
+index b71d946..2aeb81c 100644
+--- a/src/BookStore.Infrastructure/BookStore.Infrastructure.csproj
++++ b/src/BookStore.Infrastructure/BookStore.Infrastructure.csproj
+@@ -10,6 +10,7 @@
+   </ItemGroup>
+ 
+   <ItemGroup>
++    <PackageReference Include="AWSSDK.S3" Version="4.1.100.2" />
+     <PackageReference Include="MailKit" Version="4.18.0" />
+     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
+     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12">
+diff --git a/src/BookStore.Infrastructure/Caching/CatalogCache.cs b/src/BookStore.Infrastructure/Caching/CatalogCache.cs
+new file mode 100644
+index 0000000..03b7d32
+--- /dev/null
++++ b/src/BookStore.Infrastructure/Caching/CatalogCache.cs
+@@ -0,0 +1,74 @@
++using System.Collections.Concurrent;
++using Microsoft.Extensions.Caching.Memory;
++
++namespace BookStore.Infrastructure.Caching;
++
++/// In-memory cache for the catalog's expensive, shared reads: filter counts,
++/// category counts, browse pages.
++///
++/// - One computation per key at a time: when an entry expires during a busy
++///   hour, one request recomputes it and the rest wait for that result.
++/// - An admin edit empties it at once (see CatalogCacheInvalidator).
++/// - Bounded: endless different searches can't fill the server's memory.
++///
++/// Stock levels may be up to the lifetime old. That only affects what is
++/// DISPLAYED; checkout always reserves against the database.
++public sealed class CatalogCache : IDisposable
++{
++    public static readonly TimeSpan CountsLifetime = TimeSpan.FromMinutes(5);
++    public static readonly TimeSpan BooksLifetime = TimeSpan.FromMinutes(1);
++
++    /// In units of one book or one set of counts. A book with its description is
++    /// a few KB, so a full cache stays well under 100 MB.
++    private const int Capacity = 10_000;
++
++    private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = Capacity });
++    private readonly ConcurrentDictionary<string, Lazy<Task<object>>> _running = new(StringComparer.Ordinal);
++    private long _generation;
++
++    /// `compute` runs detached from the caller's request: if that visitor closes
++    /// the page, the others waiting for the same result still get it. It must
++    /// therefore use its own DI scope, never the caller's DbContext.
++    public async Task<T> GetOrCreateAsync<T>(
++        string key, TimeSpan lifetime, Func<Task<T>> compute, CancellationToken ct = default,
++        Func<T, int>? sizeOf = null) where T : notnull
++    {
++        // The generation is part of the key: a result computed from data that
++        // was edited meanwhile lands under the old key and is never served.
++        var fullKey = $"{Interlocked.Read(ref _generation)}|{key}";
++
++        if (_cache.TryGetValue(fullKey, out var cached))
++            return (T)cached!;
++
++        var running = _running.GetOrAdd(fullKey, k => new Lazy<Task<object>>(() => ComputeAsync(k, lifetime, compute, sizeOf)));
++        return (T)await running.Value.WaitAsync(ct);
++    }
++
++    public void Clear() => Interlocked.Increment(ref _generation);
++
++    public void Dispose() => _cache.Dispose();
++
++    private async Task<object> ComputeAsync<T>(
++        string fullKey, TimeSpan lifetime, Func<Task<T>> compute, Func<T, int>? sizeOf) where T : notnull
++    {
++        // Leave the caller's thread first, so GetOrAdd has stored this task
++        // before the finally below can remove it.
++        await Task.Yield();
++
++        try
++        {
++            var value = await compute();
++            _cache.Set(fullKey, value, new MemoryCacheEntryOptions
++            {
++                AbsoluteExpirationRelativeToNow = lifetime,
++                Size = Math.Max(1, sizeOf?.Invoke(value) ?? 1)
++            });
++            return value;
++        }
++        finally
++        {
++            // Failures are never cached: the next request tries again.
++            _running.TryRemove(fullKey, out _);
++        }
++    }
++}
+diff --git a/src/BookStore.Infrastructure/Caching/CatalogCacheInvalidator.cs b/src/BookStore.Infrastructure/Caching/CatalogCacheInvalidator.cs
+new file mode 100644
+index 0000000..4af7158
+--- /dev/null
++++ b/src/BookStore.Infrastructure/Caching/CatalogCacheInvalidator.cs
+@@ -0,0 +1,125 @@
++using System.Data.Common;
++using System.Runtime.CompilerServices;
++using BookStore.Domain.Books;
++using BookStore.Domain.Catalog;
++using Microsoft.EntityFrameworkCore;
++using Microsoft.EntityFrameworkCore.ChangeTracking;
++using Microsoft.EntityFrameworkCore.Diagnostics;
++using Microsoft.EntityFrameworkCore.Metadata;
++
++namespace BookStore.Infrastructure.Caching;
++
++/// Empties the catalog cache when a book, category or muhaqqiq is edited, so an
++/// admin sees a new price or title on the site immediately. Works at the
++/// database layer, so no command handler has to remember to do it.
++public sealed class CatalogCacheInvalidator(CatalogCache cache) : SaveChangesInterceptor, IDbTransactionInterceptor
++{
++    /// Changes that happen all day on their own. They must not empty the cache
++    /// on every order; the short cache lifetime covers them.
++    private static readonly HashSet<string> OperationalBookColumns =
++    [
++        nameof(Book.StockQuantity), nameof(Book.ReservedQuantity),
++        nameof(Book.LowStockAlertedAtUtc), nameof(Book.LowStockThreshold), nameof(Book.RowVersion)
++    ];
++
++    private static readonly object Marker = new();
++
++    private readonly ConditionalWeakTable<DbContext, object> _saving = new();
++    private readonly ConditionalWeakTable<DbContext, object> _awaitingCommit = new();
++
++    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
++    {
++        Inspect(eventData.Context);
++        return result;
++    }
++
++    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
++        DbContextEventData eventData, InterceptionResult<int> result, CancellationToken ct = default)
++    {
++        Inspect(eventData.Context);
++        return ValueTask.FromResult(result);
++    }
++
++    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
++    {
++        Saved(eventData.Context);
++        return result;
++    }
++
++    public override ValueTask<int> SavedChangesAsync(
++        SaveChangesCompletedEventData eventData, int result, CancellationToken ct = default)
++    {
++        Saved(eventData.Context);
++        return ValueTask.FromResult(result);
++    }
++
++    public override void SaveChangesFailed(DbContextErrorEventData eventData) => Forget(eventData.Context);
++
++    public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken ct = default)
++    {
++        Forget(eventData.Context);
++        return Task.CompletedTask;
++    }
++
++    public void TransactionCommitted(DbTransaction transaction, TransactionEndEventData eventData) =>
++        Committed(eventData.Context);
++
++    public Task TransactionCommittedAsync(
++        DbTransaction transaction, TransactionEndEventData eventData, CancellationToken ct = default)
++    {
++        Committed(eventData.Context);
++        return Task.CompletedTask;
++    }
++
++    private void Inspect(DbContext? context)
++    {
++        if (context is not null && context.ChangeTracker.Entries().Any(ChangesTheCatalog))
++            _saving.AddOrUpdate(context, Marker);
++    }
++
++    private void Saved(DbContext? context)
++    {
++        if (context is null || !_saving.Remove(context))
++            return;
++
++        // Inside an open transaction other requests still read the old data and
++        // would cache it again, so clear only once it's committed.
++        if (context.Database.CurrentTransaction is not null)
++            _awaitingCommit.AddOrUpdate(context, Marker);
++        else
++            cache.Clear();
++    }
++
++    private void Committed(DbContext? context)
++    {
++        if (context is not null && _awaitingCommit.Remove(context))
++            cache.Clear();
++    }
++
++    private void Forget(DbContext? context)
++    {
++        if (context is not null)
++            _saving.Remove(context);
++    }
++
++    private static bool ChangesTheCatalog(EntityEntry entry)
++    {
++        if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
++            return false;
++
++        // Prices, images and translations are owned entries: judge them by owner.
++        IReadOnlyEntityType type = entry.Metadata;
++        while (type.FindOwnership() is { } ownership)
++            type = ownership.PrincipalEntityType;
++
++        if (type.ClrType == typeof(Category) || type.ClrType == typeof(Muhaqqiq))
++            return true;
++
++        if (type.ClrType != typeof(Book))
++            return false;
++
++        return entry.Entity is not Book
++               || entry.State != EntityState.Modified
++               || entry.Properties.Any(p => p.IsModified && !OperationalBookColumns.Contains(p.Metadata.Name));
++    }
++}
+diff --git a/src/BookStore.Infrastructure/DependencyInjection.cs b/src/BookStore.Infrastructure/DependencyInjection.cs
+index 602b99f..f00e68e 100644
+--- a/src/BookStore.Infrastructure/DependencyInjection.cs
++++ b/src/BookStore.Infrastructure/DependencyInjection.cs
+@@ -9,6 +9,7 @@ using BookStore.Application.Abstractions.Reviews.Queries;
+ using BookStore.Application.Abstractions.Storage;
+ using BookStore.Application.Payments;
+ using BookStore.Infrastructure.Auth;
++using BookStore.Infrastructure.Caching;
+ using BookStore.Infrastructure.Emails;
+ using BookStore.Infrastructure.Health;
+ using BookStore.Infrastructure.Inventory;
+@@ -38,13 +39,18 @@ public static class DependencyInjection
+         //Stripe.StripeConfiguration.ApiKey = configuration["Stripe:SecretKey"];
+ 
+         services.AddSingleton<DomainEventsToOutboxInterceptor>();
++        services.AddSingleton<CatalogCache>();
++        services.AddSingleton<CatalogCacheInvalidator>();
++        services.AddSingleton<FullTextSupport>();
+ 
+         services.AddDbContext<BookStoreDbContext>((sp, options) =>
+         {
+             options.UseSqlServer(configuration.GetConnectionString("BookStoreDb"), sql =>
+                 sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
+ 
+-            options.AddInterceptors(sp.GetRequiredService<DomainEventsToOutboxInterceptor>());
++            options.AddInterceptors(
++                sp.GetRequiredService<DomainEventsToOutboxInterceptor>(),
++                sp.GetRequiredService<CatalogCacheInvalidator>());
+         });
+ 
+         services.AddScoped<IBookRepository, BookRepository>();
+@@ -69,8 +75,23 @@ public static class DependencyInjection
+     // Fail at startup, not on the first login attempt at 2am.
+     .ValidateOnStart();
+ 
+-        services.Configure<LocalFileStorageOptions>(configuration.GetSection(LocalFileStorageOptions.SectionName));
+-        services.AddSingleton<IFileStorage, LocalFileStorage>();
++        switch (configuration.GetValue<FileStorageProvider>("FileStorage:Provider"))
++        {
++            case FileStorageProvider.R2:
++                services.AddOptions<R2StorageOptions>()
++                    .Bind(configuration.GetSection(R2StorageOptions.SectionName))
++                    .Validate(o => o.IsComplete,
++                        "FileStorage:Provider is R2, so R2:AccountId, R2:Bucket, R2:AccessKeyId, R2:SecretAccessKey and " +
++                        "R2:PublicBaseUrl (https://…) are all required.")
++                    .ValidateOnStart();
++                services.AddSingleton<IFileStorage, R2FileStorage>();
++                break;
++
++            default:
++                services.Configure<LocalFileStorageOptions>(configuration.GetSection(LocalFileStorageOptions.SectionName));
++                services.AddSingleton<IFileStorage, LocalFileStorage>();
++                break;
++        }
+ 
+         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
+         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
+@@ -187,8 +208,11 @@ public static class DependencyInjection
+ 
+         services.AddScoped<ICategoryRepository, CategoryRepository>();
+         services.AddScoped<IMuhaqqiqRepository, MuhaqqiqRepository>();
+-        services.AddScoped<ICatalogQueries, CatalogQueries>();
+-        services.AddScoped<ICatalogSearch, CatalogSearch>();
++        services.AddScoped<CatalogQueries>();
++        services.AddScoped<ICatalogQueries, CachedCatalogQueries>();
++        services.AddScoped<CatalogSearch>();
++        services.AddScoped<ICatalogSearch, CachedCatalogSearch>();
++        services.AddScoped<ISitemapQueries, SitemapQueries>();
+ 
+         services.AddSingleton<IImageProcessor, ImageSharpProcessor>();
+ 
+diff --git a/src/BookStore.Infrastructure/Persistence/Migrations/20261221100000_AddCatalogFullTextIndex.cs b/src/BookStore.Infrastructure/Persistence/Migrations/20261221100000_AddCatalogFullTextIndex.cs
+new file mode 100644
+index 0000000..49f8fc7
+--- /dev/null
++++ b/src/BookStore.Infrastructure/Persistence/Migrations/20261221100000_AddCatalogFullTextIndex.cs
+@@ -0,0 +1,54 @@
++using Microsoft.EntityFrameworkCore.Infrastructure;
++using Microsoft.EntityFrameworkCore.Migrations;
++
++#nullable disable
++
++namespace BookStore.Infrastructure.Persistence.Migrations
++{
++    /// <summary>
++    /// Full-text index on Books.SearchText. Skipped where SQL Server has no
++    /// Full-Text component (LocalDB): search falls back to LIKE there. Installed
++    /// it later? Run the same SQL by hand, see docs/production-setup.md.
++    /// </summary>
++    [DbContext(typeof(BookStoreDbContext))]
++    [Migration("20261221100000_AddCatalogFullTextIndex")]
++    public partial class AddCatalogFullTextIndex : Migration
++    {
++        /// <inheritdoc />
++        protected override void Up(MigrationBuilder migrationBuilder)
++        {
++            // EXEC: these statements don't even compile on servers without Full-Text.
++            // suppressTransaction: SQL Server refuses them inside a transaction.
++            //
++            // LANGUAGE 0 (neutral) and no stop words: the text is already
++            // normalised by SearchNormalizer and mixes Arabic, Turkish and English.
++            migrationBuilder.Sql(
++                """
++                IF CONVERT(int, SERVERPROPERTY('IsFullTextInstalled')) = 1
++                BEGIN
++                    IF NOT EXISTS (SELECT 1 FROM sys.fulltext_catalogs WHERE [name] = N'BookStoreCatalog')
++                        EXEC (N'CREATE FULLTEXT CATALOG [BookStoreCatalog]');
++
++                    IF NOT EXISTS (SELECT 1 FROM sys.fulltext_indexes WHERE [object_id] = OBJECT_ID(N'dbo.Books'))
++                        EXEC (N'CREATE FULLTEXT INDEX ON [dbo].[Books] ([SearchText] LANGUAGE 0)
++                                KEY INDEX [PK_Books] ON [BookStoreCatalog]
++                                WITH (CHANGE_TRACKING = AUTO, STOPLIST = OFF)');
++                END
++                """,
++                suppressTransaction: true);
++        }
++
++        /// <inheritdoc />
++        protected override void Down(MigrationBuilder migrationBuilder)
++        {
++            migrationBuilder.Sql(
++                """
++                IF EXISTS (SELECT 1 FROM sys.fulltext_indexes WHERE [object_id] = OBJECT_ID(N'dbo.Books'))
++                    EXEC (N'DROP FULLTEXT INDEX ON [dbo].[Books]');
++                IF EXISTS (SELECT 1 FROM sys.fulltext_catalogs WHERE [name] = N'BookStoreCatalog')
++                    EXEC (N'DROP FULLTEXT CATALOG [BookStoreCatalog]');
++                """,
++                suppressTransaction: true);
++        }
++    }
++}
+diff --git a/src/BookStore.Infrastructure/Persistence/Queries/CachedCatalogReads.cs b/src/BookStore.Infrastructure/Persistence/Queries/CachedCatalogReads.cs
+new file mode 100644
+index 0000000..5f1b7ca
+--- /dev/null
++++ b/src/BookStore.Infrastructure/Persistence/Queries/CachedCatalogReads.cs
+@@ -0,0 +1,82 @@
++using System.Globalization;
++using BookStore.Application.Abstractions.Queries;
++using BookStore.Domain.Books;
++using BookStore.Infrastructure.Caching;
++using Microsoft.Extensions.DependencyInjection;
++
++namespace BookStore.Infrastructure.Persistence.Queries;
++
++/// Caches filter counts and result pages. During a campaign most visitors open the
++/// same few pages and type the same few words.
++public sealed class CachedCatalogSearch(CatalogCache cache, IServiceScopeFactory scopes) : ICatalogSearch
++{
++    public Task<(IReadOnlyList<Book> Items, int TotalCount)> SearchAsync(
++        CatalogSearchFilter filter, CancellationToken ct = default) =>
++        // The phrase is in the key too: word order doesn't change which books match,
++        // but it does change their ranking.
++        cache.GetOrCreateAsync(
++            $"books|{CatalogCacheKeys.For(filter)}|{filter.Phrase}|{filter.Sort}|{filter.Page}|{filter.PageSize}",
++            CatalogCache.BooksLifetime,
++            () => InOwnScopeAsync(search => search.SearchAsync(filter)), ct,
++            sizeOf: result => result.Items.Count);
++
++    public Task<CatalogFacetCounts> GetFacetsAsync(CatalogSearchFilter filter, CancellationToken ct = default) =>
++        // Sort and page don't change the counts, so they aren't in the key.
++        cache.GetOrCreateAsync(
++            $"facets|{CatalogCacheKeys.For(filter)}",
++            CatalogCache.CountsLifetime,
++            () => InOwnScopeAsync(search => search.GetFacetsAsync(filter)), ct);
++
++    private async Task<T> InOwnScopeAsync<T>(Func<CatalogSearch, Task<T>> read)
++    {
++        await using var scope = scopes.CreateAsyncScope();
++        return await read(scope.ServiceProvider.GetRequiredService<CatalogSearch>());
++    }
++}
++
++/// Counts per category and muhaqqiq (home tiles, menus). Admin screens count
++/// hidden books too and always read fresh.
++public sealed class CachedCatalogQueries(CatalogQueries inner, CatalogCache cache, IServiceScopeFactory scopes) : ICatalogQueries
++{
++    public Task<IReadOnlyDictionary<int, int>> CountBooksPerCategoryAsync(
++        bool activeBooksOnly, CancellationToken ct = default) =>
++        activeBooksOnly
++            ? cache.GetOrCreateAsync("category-counts", CatalogCache.CountsLifetime,
++                () => InOwnScopeAsync(q => q.CountBooksPerCategoryAsync(true)), ct)
++            : inner.CountBooksPerCategoryAsync(false, ct);
++
++    public Task<IReadOnlyDictionary<int, int>> CountBooksPerMuhaqqiqAsync(
++        bool activeBooksOnly, CancellationToken ct = default) =>
++        activeBooksOnly
++            ? cache.GetOrCreateAsync("muhaqqiq-counts", CatalogCache.CountsLifetime,
++                () => InOwnScopeAsync(q => q.CountBooksPerMuhaqqiqAsync(true)), ct)
++            : inner.CountBooksPerMuhaqqiqAsync(false, ct);
++
++    private async Task<T> InOwnScopeAsync<T>(Func<CatalogQueries, Task<T>> read)
++    {
++        await using var scope = scopes.CreateAsyncScope();
++        return await read(scope.ServiceProvider.GetRequiredService<CatalogQueries>());
++    }
++}
++
++public static class CatalogCacheKeys
++{
++    /// Everything that decides WHICH books match. The same filters picked in a
++    /// different order give the same key.
++    public static string For(CatalogSearchFilter f) => string.Join('|',
++        // Words can't contain separators: normalisation keeps letters and digits only.
++        string.Join(' ', f.Terms.Select(t => t.Text).Order(StringComparer.Ordinal)),
++        Ids(f.CategoryIds),
++        Ids(f.MuhaqqiqIds),
++        Ids(f.Levels?.Select(l => (int)l)),
++        Number(f.MinPrice), Number(f.MaxPrice),
++        f.MinVolumes, f.MaxVolumes,
++        f.InStockOnly, f.InstallmentsOnly, f.OnSaleOnly,
++        (int?)f.Badge);
++
++    // null (no filter) and empty (matches nothing) are different searches.
++    private static string Ids(IEnumerable<int>? ids) => ids is null ? "*" : string.Join(',', ids.Distinct().Order());
++
++    // 100 and 100.00 are the same price.
++    private static string? Number(decimal? value) => value?.ToString("0.####", CultureInfo.InvariantCulture);
++}
+diff --git a/src/BookStore.Infrastructure/Persistence/Queries/CatalogSearch.cs b/src/BookStore.Infrastructure/Persistence/Queries/CatalogSearch.cs
+index c10226d..0f36baf 100644
+--- a/src/BookStore.Infrastructure/Persistence/Queries/CatalogSearch.cs
++++ b/src/BookStore.Infrastructure/Persistence/Queries/CatalogSearch.cs
+@@ -6,8 +6,11 @@ using Microsoft.EntityFrameworkCore;
+ 
+ namespace BookStore.Infrastructure.Persistence.Queries;
+ 
+-public sealed class CatalogSearch(BookStoreDbContext dbContext, TimeProvider timeProvider) : ICatalogSearch
++public sealed class CatalogSearch(BookStoreDbContext dbContext, FullTextSupport fullText, TimeProvider timeProvider)
++    : ICatalogSearch
+ {
++    private bool _useFullText;
++
+     private static readonly OrderStatus[] SoldStatuses = [OrderStatus.Paid, OrderStatus.Shipped, OrderStatus.Delivered];
+     private static readonly TimeSpan BestsellerWindow = TimeSpan.FromDays(90);
+ 
+@@ -18,20 +21,31 @@ public sealed class CatalogSearch(BookStoreDbContext dbContext, TimeProvider tim
+     public async Task<(IReadOnlyList<Book> Items, int TotalCount)> SearchAsync(
+         CatalogSearchFilter filter, CancellationToken ct = default)
+     {
++        await ChooseSearchMethodAsync(filter, ct);
+         var query = Filtered(filter, FacetExclusion.None);
+ 
+         var totalCount = await query.CountAsync(ct);
+ 
+-        var items = await Sorted(query, filter)
++        // Ids first, then the books. Loading books takes one query per child table
++        // (images, translations...), and each would repeat the filter and sort.
++        var ids = await SortedIds(query, filter)
+             .Skip((filter.Page - 1) * filter.PageSize)
+             .Take(filter.PageSize)
+             .ToListAsync(ct);
+ 
+-        return (items, totalCount);
++        if (ids.Count == 0)
++            return ([], totalCount);
++
++        var books = await dbContext.Books.AsNoTracking().Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
++
++        // A book deleted between the two queries is simply left out.
++        return (ids.Where(books.ContainsKey).Select(id => books[id]).ToList(), totalCount);
+     }
+ 
+     public async Task<CatalogFacetCounts> GetFacetsAsync(CatalogSearchFilter filter, CancellationToken ct = default)
+     {
++        await ChooseSearchMethodAsync(filter, ct);
++
+         var categories = await Filtered(filter, FacetExclusion.Category)
+             .Where(b => b.CategoryId != null)
+             .GroupBy(b => b.CategoryId!.Value)
+@@ -52,14 +66,15 @@ public sealed class CatalogSearch(BookStoreDbContext dbContext, TimeProvider tim
+ 
+         // Bounds for the price slider, from results that ignore the current
+         // price selection (otherwise the slider could never widen again).
+-        var priceScope = Filtered(filter, FacetExclusion.Price);
+-        var minPrice = await priceScope.MinAsync(b => (decimal?)b.Price.Amount, ct);
+-        var maxPrice = await priceScope.MaxAsync(b => (decimal?)b.Price.Amount, ct);
++        var prices = await Filtered(filter, FacetExclusion.Price)
++            .GroupBy(_ => 1)
++            .Select(g => new { Min = g.Min(b => (decimal?)b.Price.Amount), Max = g.Max(b => (decimal?)b.Price.Amount) })
++            .FirstOrDefaultAsync(ct);
+ 
+         var inStock = await Filtered(filter, FacetExclusion.InStock)
+             .CountAsync(b => b.StockQuantity - b.ReservedQuantity > 0, ct);
+ 
+-        return new CatalogFacetCounts(categories, muhaqqiqs, levels, minPrice, maxPrice, inStock);
++        return new CatalogFacetCounts(categories, muhaqqiqs, levels, prices?.Min, prices?.Max, inStock);
+     }
+ 
+     private IQueryable<Book> Filtered(CatalogSearchFilter f, FacetExclusion exclude)
+@@ -70,14 +85,7 @@ public sealed class CatalogSearch(BookStoreDbContext dbContext, TimeProvider tim
+         // category or muhaqqiq whose name contains it.
+         foreach (var term in f.Terms)
+         {
+-            var text = term.Text;
+-            var categoryIds = term.MatchingCategoryIds;
+-            var muhaqqiqIds = term.MatchingMuhaqqiqIds;
+-
+-            query = query.Where(b =>
+-                b.SearchText.Contains(text)
+-                || (b.CategoryId != null && categoryIds.Contains(b.CategoryId.Value))
+-                || b.Muhaqqiqs.Any(link => muhaqqiqIds.Contains(link.MuhaqqiqId)));
++            query = Matching(query, term);
+         }
+ 
+         if (exclude != FacetExclusion.Category && f.CategoryIds is { Count: > 0 } categoryFilter)
+@@ -118,47 +126,96 @@ public sealed class CatalogSearch(BookStoreDbContext dbContext, TimeProvider tim
+         return query;
+     }
+ 
+-    private IQueryable<Book> Sorted(IQueryable<Book> query, CatalogSearchFilter f)
++    private async Task ChooseSearchMethodAsync(CatalogSearchFilter filter, CancellationToken ct) =>
++        _useFullText = filter.Terms.Count > 0 && await fullText.IsAvailableAsync(dbContext, ct);
++
++    private IQueryable<Book> Matching(IQueryable<Book> query, SearchTerm term)
++    {
++        var categoryIds = term.MatchingCategoryIds;
++        var muhaqqiqIds = term.MatchingMuhaqqiqIds;
++
++        if (_useFullText)
++        {
++            var condition = FullTextTerm.For(term.Text);
++
++            // Most words match no category or muhaqqiq name. A lone CONTAINS lets
++            // SQL Server start from the few matching books instead of all of them.
++            if (categoryIds.Count == 0 && muhaqqiqIds.Count == 0)
++                return query.Where(b => EF.Functions.Contains(b.SearchText, condition));
++
++            return query.Where(b =>
++                EF.Functions.Contains(b.SearchText, condition)
++                || (b.CategoryId != null && categoryIds.Contains(b.CategoryId.Value))
++                || b.Muhaqqiqs.Any(link => muhaqqiqIds.Contains(link.MuhaqqiqId)));
++        }
++
++        var text = term.Text;
++        return query.Where(b =>
++            b.SearchText.Contains(text)
++            || (b.CategoryId != null && categoryIds.Contains(b.CategoryId.Value))
++            || b.Muhaqqiqs.Any(link => muhaqqiqIds.Contains(link.MuhaqqiqId)));
++    }
++
++    private IQueryable<int> SortedIds(IQueryable<Book> query, CatalogSearchFilter f)
+     {
++        // Id is the final tie-breaker everywhere: without it, books with equal sort
++        // values can shuffle between pages and appear twice or not at all.
++        switch (f.Sort)
++        {
++            case CatalogSort.Newest:
++                return query.OrderByDescending(b => b.Id).Select(b => b.Id);
++
++            case CatalogSort.PriceAsc:
++                return query.OrderBy(b => b.Price.Amount).ThenBy(b => b.Id).Select(b => b.Id);
++
++            case CatalogSort.PriceDesc:
++                return query.OrderByDescending(b => b.Price.Amount).ThenBy(b => b.Id).Select(b => b.Id);
++
++            case CatalogSort.TopRated:
++                var ratings = dbContext.Reviews
++                    .Where(r => r.Status == ReviewStatus.Approved)
++                    .GroupBy(r => r.BookId)
++                    .Select(g => new { BookId = g.Key, Average = g.Average(r => (double?)r.Rating), Count = g.Count() });
++
++                return query
++                    .LeftJoin(ratings, b => b.Id, r => r.BookId, (b, r) => new
++                    {
++                        b.Id,
++                        Average = (double?)r!.Average ?? 0,
++                        Count = (int?)r.Count ?? 0
++                    })
++                    .OrderByDescending(x => x.Average).ThenByDescending(x => x.Count).ThenBy(x => x.Id)
++                    .Select(x => x.Id);
++        }
++
++        // Bestselling, or Relevance, where sales break ties. Sales are summed once
++        // for the whole catalog, not once per book.
+         var soldSince = timeProvider.GetUtcNow() - BestsellerWindow;
++        var sales = dbContext.Orders
++            .Where(o => SoldStatuses.Contains(o.Status) && o.PaidAtUtc >= soldSince)
++            .SelectMany(o => o.Lines)
++            .GroupBy(l => l.BookId)
++            .Select(g => new { BookId = g.Key, Units = g.Sum(l => l.Quantity) });
++
++        var ranked = query.LeftJoin(sales, b => b.Id, s => s.BookId, (b, s) => new
++        {
++            b.Id,
++            b.SearchTitle,
++            Units = (int?)s!.Units ?? 0
++        });
+ 
+-        IOrderedQueryable<Book> ordered = f.Sort switch
++        if (f.Sort == CatalogSort.Relevance && f.Phrase is { } phrase)
+         {
+-            CatalogSort.Relevance when f.Phrase is { } phrase => query
+-                .OrderByDescending(b =>
+-                    b.SearchTitle == phrase ? 4
+-                    : b.SearchTitle.StartsWith(phrase) ? 3
+-                    : b.SearchTitle.Contains(phrase) ? 2
++            return ranked
++                .OrderByDescending(x =>
++                    x.SearchTitle == phrase ? 4
++                    : x.SearchTitle.StartsWith(phrase) ? 3
++                    : x.SearchTitle.Contains(phrase) ? 2
+                     : 1)
+-                .ThenByDescending(b => dbContext.Orders
+-                    .Where(o => SoldStatuses.Contains(o.Status) && o.PaidAtUtc >= soldSince)
+-                    .SelectMany(o => o.Lines)
+-                    .Where(l => l.BookId == b.Id)
+-                    .Sum(l => (int?)l.Quantity) ?? 0),
+-
+-            CatalogSort.Newest => query.OrderByDescending(b => b.Id),
+-
+-            CatalogSort.PriceAsc => query.OrderBy(b => b.Price.Amount),
+-
+-            CatalogSort.PriceDesc => query.OrderByDescending(b => b.Price.Amount),
+-
+-            CatalogSort.TopRated => query
+-                .OrderByDescending(b => dbContext.Reviews
+-                    .Where(r => r.BookId == b.Id && r.Status == ReviewStatus.Approved)
+-                    .Average(r => (double?)r.Rating) ?? 0)
+-                .ThenByDescending(b => dbContext.Reviews
+-                    .Count(r => r.BookId == b.Id && r.Status == ReviewStatus.Approved)),
+-
+-            // Bestselling, and Relevance with no search word.
+-            _ => query.OrderByDescending(b => dbContext.Orders
+-                .Where(o => SoldStatuses.Contains(o.Status) && o.PaidAtUtc >= soldSince)
+-                .SelectMany(o => o.Lines)
+-                .Where(l => l.BookId == b.Id)
+-                .Sum(l => (int?)l.Quantity) ?? 0)
+-        };
+-
+-        // Id as the final tie-breaker: without it, books with equal sort
+-        // values can shuffle between pages and appear twice or not at all.
+-        return ordered.ThenBy(b => b.Id);
++                .ThenByDescending(x => x.Units).ThenBy(x => x.Id)
++                .Select(x => x.Id);
++        }
++
++        return ranked.OrderByDescending(x => x.Units).ThenBy(x => x.Id).Select(x => x.Id);
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/BookStore.Infrastructure/Persistence/Queries/FullTextSearch.cs b/src/BookStore.Infrastructure/Persistence/Queries/FullTextSearch.cs
+new file mode 100644
+index 0000000..8dd9cf5
+--- /dev/null
++++ b/src/BookStore.Infrastructure/Persistence/Queries/FullTextSearch.cs
+@@ -0,0 +1,73 @@
++using Microsoft.EntityFrameworkCore;
++using Microsoft.Extensions.Logging;
++
++namespace BookStore.Infrastructure.Persistence.Queries;
++
++/// Builds the CONTAINS condition for one normalised search word.
++public static class FullTextTerm
++{
++    /// A full-text index finds words by their BEGINNING, but Arabic glues
++    /// particles to the front: «حديث» must also find «الحديث», «والحديث»,
++    /// «بالحديث», «للحديث». So each form is looked up; the index makes the extra
++    /// ones nearly free, and stored text needs no reindexing.
++    private static readonly string[] ArabicPrefixes =
++        ["", "ال", "و", "ب", "ل", "ف", "ك", "وال", "بال", "فال", "كال", "لل", "ولل", "وبال", "ول", "وب"];
++
++    /// `word` comes from SearchNormalizer: letters and digits only, so it can't
++    /// break out of the quotes.
++    public static string For(string word)
++    {
++        if (word.Length == 0 || !word.All(char.IsLetterOrDigit))
++            throw new ArgumentException("Expected one normalised word.", nameof(word));
++
++        return IsArabic(word[0])
++            ? string.Join(" OR ", ArabicPrefixes.Select(prefix => $"\"{prefix}{word}*\""))
++            : $"\"{word}*\"";
++    }
++
++    private static bool IsArabic(char c) => c is >= '\u0600' and <= '\u06FF';
++}
++
++/// Whether this database has the full-text index. SQL Server LocalDB, and
++/// installs without the Full-Text component, don't: search then falls back to
++/// LIKE, which gives the same kind of results, slower.
++public sealed class FullTextSupport(TimeProvider timeProvider, ILogger<FullTextSupport> logger)
++{
++    private static readonly TimeSpan RecheckAfter = TimeSpan.FromMinutes(1);
++
++    private volatile bool _available;
++    private long _nextCheckTicks;
++    private int _warned;
++
++    public async ValueTask<bool> IsAvailableAsync(BookStoreDbContext dbContext, CancellationToken ct = default)
++    {
++        if (_available)
++            return true;
++
++        var now = timeProvider.GetUtcNow().UtcTicks;
++        var due = Interlocked.Read(ref _nextCheckTicks);
++        if (now < due || Interlocked.CompareExchange(ref _nextCheckTicks, now + RecheckAfter.Ticks, due) != due)
++            return false;
++
++        // Ready only once the first fill has finished, or results would be missing
++        // books. crawl_type 'U' = that fill is done and only edits are being added.
++        _available = await dbContext.Database
++            .SqlQueryRaw<int>(
++                """
++                SELECT COUNT(*) AS [Value]
++                FROM sys.fulltext_indexes
++                WHERE [object_id] = OBJECT_ID(N'dbo.Books') AND [is_enabled] = 1
++                  AND ([has_crawl_completed] = 1 OR [crawl_type] = 'U')
++                """)
++            .SingleAsync(ct) > 0;
++
++        if (_available)
++            logger.LogInformation("Catalog search uses the full-text index.");
++        else if (Interlocked.Exchange(ref _warned, 1) == 0)
++            logger.LogWarning(
++                "The full-text index on Books is missing or still filling: catalog search uses the slower LIKE. " +
++                "See docs/production-setup.md.");
++
++        return _available;
++    }
++}
+diff --git a/src/BookStore.Infrastructure/Persistence/Queries/SitemapQueries.cs b/src/BookStore.Infrastructure/Persistence/Queries/SitemapQueries.cs
+new file mode 100644
+index 0000000..adc4569
+--- /dev/null
++++ b/src/BookStore.Infrastructure/Persistence/Queries/SitemapQueries.cs
+@@ -0,0 +1,29 @@
++using BookStore.Application.Abstractions.Queries;
++using BookStore.Domain.Books;
++using Microsoft.EntityFrameworkCore;
++
++namespace BookStore.Infrastructure.Persistence.Queries;
++
++public sealed class SitemapQueries(BookStoreDbContext dbContext) : ISitemapQueries
++{
++    public Task<int> CountBooksAsync(CancellationToken ct = default) =>
++        dbContext.Books.CountAsync(b => b.IsActive, ct);
++
++    public Task<IReadOnlyList<string>> ListBookSlugsAsync(int skip, int take, CancellationToken ct = default) =>
++        SlugsAsync(dbContext.Books.Where(b => b.IsActive).OrderBy(b => b.Id).Skip(skip).Take(take).Select(b => b.Slug), ct);
++
++    /// A subcategory of a hidden category has no page of its own either.
++    public Task<IReadOnlyList<string>> ListCategorySlugsAsync(CancellationToken ct = default) =>
++        SlugsAsync(dbContext.Categories
++            .Where(c => c.IsActive && (c.ParentId == null || dbContext.Categories.Any(p => p.Id == c.ParentId && p.IsActive)))
++            .OrderBy(c => c.Id).Select(c => c.Slug), ct);
++
++    public Task<IReadOnlyList<string>> ListMuhaqqiqSlugsAsync(CancellationToken ct = default) =>
++        SlugsAsync(dbContext.Muhaqqiqs.Where(m => m.IsActive).OrderBy(m => m.Id).Select(m => m.Slug), ct);
++
++    public Task<IReadOnlyList<string>> ListReadingPathSlugsAsync(CancellationToken ct = default) =>
++        SlugsAsync(dbContext.ReadingPaths.Where(p => p.IsActive).OrderBy(p => p.Id).Select(p => p.Slug), ct);
++
++    private static async Task<IReadOnlyList<string>> SlugsAsync(IQueryable<Slug> query, CancellationToken ct) =>
++        (await query.ToListAsync(ct)).Select(s => s.Value).ToList();
++}
+diff --git a/src/BookStore.Infrastructure/Storage/LocalFileStorage.cs b/src/BookStore.Infrastructure/Storage/LocalFileStorage.cs
+index 22a8952..240b1da 100644
+--- a/src/BookStore.Infrastructure/Storage/LocalFileStorage.cs
++++ b/src/BookStore.Infrastructure/Storage/LocalFileStorage.cs
+@@ -1,6 +1,5 @@
+ ﻿using BookStore.Application.Abstractions.Storage;
+ using Microsoft.Extensions.Options;
+-using System.Text.RegularExpressions;
+ 
+ namespace BookStore.Infrastructure.Storage;
+ 
+@@ -12,22 +11,16 @@ public sealed class LocalFileStorageOptions
+     public string PublicBaseUrl { get; init; } = "/uploads";
+ }
+ 
+-public sealed partial class LocalFileStorage(IOptions<LocalFileStorageOptions> options) : IFileStorage
++public sealed class LocalFileStorage(IOptions<LocalFileStorageOptions> options) : IFileStorage
+ {
+     private readonly LocalFileStorageOptions _options = options.Value;
+ 
+     public async Task<StoredFile> SaveAsync(
+         Stream content, string contentType, string folder, CancellationToken ct = default)
+     {
+-        // The key is generated here, never derived from a user-supplied
+-        // filename, so path traversal and collisions are impossible.
+-        var fileName = $"{Guid.NewGuid():N}{ImageValidation.ExtensionFor(contentType)}";
+-        var storageKey = $"{folder}/{fileName}";
+-
+-        var absoluteDirectory = Path.Combine(_options.RootPath, folder);
+-        Directory.CreateDirectory(absoluteDirectory);
+-
+-        var absolutePath = Path.Combine(absoluteDirectory, fileName);
++        var storageKey = StorageKeys.New(folder, ImageValidation.ExtensionFor(contentType));
++        var absolutePath = ResolveSafePath(storageKey);
++        Directory.CreateDirectory(Path.GetDirectoryName(absolutePath)!);
+ 
+         await using (var fileStream = File.Create(absolutePath))
+         {
+@@ -65,11 +58,9 @@ public sealed partial class LocalFileStorage(IOptions<LocalFileStorageOptions> o
+ 
+     public async Task SaveWithKeyAsync(string storageKey, Stream content, CancellationToken ct = default)
+     {
+-        // Server-chosen keys only, but verified anyway: lower-case segments,
+-        // one extension, no "..". ResolveSafePath then confirms the final path
+-        // stays inside the upload root.
+-        if (!SafeKey().IsMatch(storageKey))
+-            throw new ArgumentException($"Unsafe storage key '{storageKey}'.", nameof(storageKey));
++        // Server-chosen keys only, but verified anyway. ResolveSafePath then
++        // confirms the final path stays inside the upload root.
++        StorageKeys.EnsureSafe(storageKey);
+ 
+         var absolutePath = ResolveSafePath(storageKey);
+         Directory.CreateDirectory(Path.GetDirectoryName(absolutePath)!);
+@@ -84,7 +75,4 @@ public sealed partial class LocalFileStorage(IOptions<LocalFileStorageOptions> o
+ 
+         return Task.FromResult<Stream?>(File.Exists(absolutePath) ? File.OpenRead(absolutePath) : null);
+     }
+-
+-    [GeneratedRegex("^[a-z0-9]+(/[a-z0-9-]+)+\\.[a-z0-9]+$")]
+-    private static partial Regex SafeKey();
+ }
+\ No newline at end of file
+diff --git a/src/BookStore.Infrastructure/Storage/R2FileStorage.cs b/src/BookStore.Infrastructure/Storage/R2FileStorage.cs
+new file mode 100644
+index 0000000..adf9af5
+--- /dev/null
++++ b/src/BookStore.Infrastructure/Storage/R2FileStorage.cs
+@@ -0,0 +1,145 @@
++using System.Net;
++using Amazon.Runtime;
++using Amazon.S3;
++using Amazon.S3.Model;
++using BookStore.Application.Abstractions.Storage;
++using Microsoft.Extensions.Options;
++
++namespace BookStore.Infrastructure.Storage;
++
++public enum FileStorageProvider
++{
++    Local = 0,
++    R2 = 1
++}
++
++public sealed class R2StorageOptions
++{
++    public const string SectionName = "R2";
++
++    public string AccountId { get; init; } = string.Empty;
++    public string Bucket { get; init; } = string.Empty;
++
++    /// Secrets: environment variables or user-secrets, never appsettings.json.
++    public string AccessKeyId { get; init; } = string.Empty;
++    public string SecretAccessKey { get; init; } = string.Empty;
++
++    /// The bucket's own domain, e.g. "https://cdn.example.com". No trailing slash.
++    public string PublicBaseUrl { get; init; } = string.Empty;
++
++    /// Only for buckets with a jurisdiction (…eu.r2.cloudflarestorage.com) or a
++    /// local S3 server in tests. Empty: the account's normal address.
++    public string ServiceUrl { get; init; } = string.Empty;
++
++    public string Endpoint =>
++        string.IsNullOrWhiteSpace(ServiceUrl) ? $"https://{AccountId}.r2.cloudflarestorage.com" : ServiceUrl;
++
++    public bool IsComplete =>
++        (!string.IsNullOrWhiteSpace(AccountId) || !string.IsNullOrWhiteSpace(ServiceUrl))
++        && !string.IsNullOrWhiteSpace(Bucket)
++        && !string.IsNullOrWhiteSpace(AccessKeyId)
++        && !string.IsNullOrWhiteSpace(SecretAccessKey)
++        && Uri.TryCreate(PublicBaseUrl, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps;
++}
++
++/// Cloudflare R2 through its S3-compatible API. Browsers load the images from
++/// PublicBaseUrl (Cloudflare's network), so they never touch our server.
++public sealed class R2FileStorage : IFileStorage, IDisposable
++{
++    /// File names are random and never reused: a changed image gets a new address,
++    /// so browsers and Cloudflare may keep each one for a year.
++    private const string Immutable = "public, max-age=31536000, immutable";
++
++    private readonly AmazonS3Client _client;
++    private readonly R2StorageOptions _options;
++
++    public R2FileStorage(IOptions<R2StorageOptions> options)
++    {
++        _options = options.Value;
++        _client = new AmazonS3Client(
++            new BasicAWSCredentials(_options.AccessKeyId, _options.SecretAccessKey),
++            new AmazonS3Config
++            {
++                ServiceURL = _options.Endpoint,
++                AuthenticationRegion = "auto",
++                ForcePathStyle = true,
++
++                // The SDK's newer default checksums use an upload format R2 rejects.
++                RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
++                ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED
++            });
++    }
++
++    public async Task<StoredFile> SaveAsync(
++        Stream content, string contentType, string folder, CancellationToken ct = default)
++    {
++        var storageKey = StorageKeys.New(folder, ImageValidation.ExtensionFor(contentType));
++        var size = content.Length - content.Position;
++
++        await PutAsync(storageKey, content, contentType, ct);
++        return new StoredFile(storageKey, size, contentType);
++    }
++
++    public Task SaveWithKeyAsync(string storageKey, Stream content, CancellationToken ct = default) =>
++        PutAsync(storageKey, content, ContentTypeOf(storageKey), ct);
++
++    /// Deleting a file that's already gone succeeds, like on local disk.
++    public async Task DeleteAsync(string storageKey, CancellationToken ct = default)
++    {
++        StorageKeys.EnsureSafe(storageKey);
++        await _client.DeleteObjectAsync(_options.Bucket, storageKey, ct);
++    }
++
++    public string GetPublicUrl(string storageKey) => $"{_options.PublicBaseUrl.TrimEnd('/')}/{storageKey}";
++
++    public async Task<Stream?> OpenReadAsync(string storageKey, CancellationToken ct = default)
++    {
++        StorageKeys.EnsureSafe(storageKey);
++
++        try
++        {
++            using var response = await _client.GetObjectAsync(_options.Bucket, storageKey, ct);
++
++            // Copied, because image processing needs to rewind; files are at most a few MB.
++            var buffer = new MemoryStream();
++            await response.ResponseStream.CopyToAsync(buffer, ct);
++            buffer.Position = 0;
++            return buffer;
++        }
++        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
++        {
++            return null;
++        }
++    }
++
++    public void Dispose() => _client.Dispose();
++
++    private async Task PutAsync(string storageKey, Stream content, string contentType, CancellationToken ct)
++    {
++        StorageKeys.EnsureSafe(storageKey);
++
++        var request = new PutObjectRequest
++        {
++            BucketName = _options.Bucket,
++            Key = storageKey,
++            InputStream = content,
++            AutoCloseStream = false, // the caller owns it
++            ContentType = contentType,
++
++            // R2 doesn't support signed streaming uploads; HTTPS protects the content.
++            UseChunkEncoding = false,
++            DisablePayloadSigning = _options.Endpoint.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
++        };
++        request.Headers.CacheControl = Immutable;
++
++        await _client.PutObjectAsync(request, ct);
++    }
++
++    private static string ContentTypeOf(string storageKey) => Path.GetExtension(storageKey) switch
++    {
++        ".webp" => "image/webp",
++        ".jpg" => "image/jpeg",
++        ".png" => "image/png",
++        _ => "application/octet-stream"
++    };
++}
+diff --git a/src/BookStore.Infrastructure/Storage/StorageKeys.cs b/src/BookStore.Infrastructure/Storage/StorageKeys.cs
+new file mode 100644
+index 0000000..3224eea
+--- /dev/null
++++ b/src/BookStore.Infrastructure/Storage/StorageKeys.cs
+@@ -0,0 +1,21 @@
++using System.Text.RegularExpressions;
++
++namespace BookStore.Infrastructure.Storage;
++
++/// The rules for stored file names, the same for every storage provider.
++internal static partial class StorageKeys
++{
++    /// Generated here, never derived from a user-supplied filename, so path
++    /// traversal and collisions are impossible.
++    public static string New(string folder, string extension) => $"{folder}/{Guid.NewGuid():N}{extension}";
++
++    /// Lower-case segments, one extension, no "..".
++    public static void EnsureSafe(string storageKey)
++    {
++        if (!SafeKey().IsMatch(storageKey))
++            throw new ArgumentException($"Unsafe storage key '{storageKey}'.", nameof(storageKey));
++    }
++
++    [GeneratedRegex("^[a-z0-9]+(/[a-z0-9-]+)+\\.[a-z0-9]+$")]
++    private static partial Regex SafeKey();
++}
+diff --git a/tests/BookStore.Api.Tests/BookStore.Api.Tests.csproj b/tests/BookStore.Api.Tests/BookStore.Api.Tests.csproj
+new file mode 100644
+index 0000000..476afa4
+--- /dev/null
++++ b/tests/BookStore.Api.Tests/BookStore.Api.Tests.csproj
+@@ -0,0 +1,27 @@
++<Project Sdk="Microsoft.NET.Sdk">
++
++  <PropertyGroup>
++    <TargetFramework>net10.0</TargetFramework>
++    <ImplicitUsings>enable</ImplicitUsings>
++    <Nullable>enable</Nullable>
++    <IsPackable>false</IsPackable>
++  </PropertyGroup>
++
++  <ItemGroup>
++    <FrameworkReference Include="Microsoft.AspNetCore.App" />
++    <PackageReference Include="FluentAssertions" Version="8.11.0" />
++    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.12" />
++    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
++    <PackageReference Include="xunit" Version="2.9.3" />
++    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
++  </ItemGroup>
++
++  <ItemGroup>
++    <Using Include="Xunit" />
++  </ItemGroup>
++
++  <ItemGroup>
++    <ProjectReference Include="..\..\src\BookStore.Api\BookStore.Api.csproj" />
++  </ItemGroup>
++
++</Project>
+diff --git a/tests/BookStore.Api.Tests/ReverseProxyTests.cs b/tests/BookStore.Api.Tests/ReverseProxyTests.cs
+new file mode 100644
+index 0000000..aeca926
+--- /dev/null
++++ b/tests/BookStore.Api.Tests/ReverseProxyTests.cs
+@@ -0,0 +1,68 @@
++using System.Net;
++using BookStore.Api.Extensions;
++using FluentAssertions;
++using Microsoft.AspNetCore.Builder;
++using Microsoft.AspNetCore.Http;
++using Microsoft.AspNetCore.TestHost;
++using Microsoft.Extensions.Configuration;
++
++namespace BookStore.Api.Tests;
++
++/// The rate limiter counts per IP. If the API sees the proxy's IP instead of the
++/// visitor's, ten checkouts a minute block the whole shop.
++public class ReverseProxyTests
++{
++    private static async Task<string> SeenIpAsync(string sender, string? header, params (string Key, string Value)[] settings)
++    {
++        var builder = WebApplication.CreateBuilder();
++        builder.WebHost.UseTestServer();
++        builder.Configuration.AddInMemoryCollection(settings.ToDictionary(s => s.Key, s => (string?)s.Value));
++        builder.Services.AddReverseProxySupport(builder.Configuration);
++
++        await using var app = builder.Build();
++        app.Use((context, next) =>
++        {
++            context.Connection.RemoteIpAddress = IPAddress.Parse(sender);
++            return next();
++        });
++        app.UseReverseProxySupport();
++        app.Run(context => context.Response.WriteAsync(context.Connection.RemoteIpAddress!.ToString()));
++        await app.StartAsync();
++
++        var request = new HttpRequestMessage(HttpMethod.Get, "/");
++        if (header is not null)
++            request.Headers.Add("CF-Connecting-IP", header);
++
++        return await (await app.GetTestClient().SendAsync(request)).Content.ReadAsStringAsync();
++    }
++
++    private static readonly (string, string) DockerNetwork = ("ReverseProxy:KnownNetworks:0", "172.30.0.0/24");
++
++    [Theory]
++    [InlineData("172.30.0.10")]
++    [InlineData("::ffff:172.30.0.10")] // how Kestrel reports IPv4 on a dual-stack socket
++    public async Task ProxyInTheDockerNetwork_IsTrusted(string proxy) =>
++        (await SeenIpAsync(proxy, "85.105.1.2", DockerNetwork)).Should().Be("85.105.1.2");
++
++    [Fact]
++    public async Task IPv6Visitors_AreRecognised() =>
++        (await SeenIpAsync("172.30.0.10", "2a02:ff0::7", DockerNetwork)).Should().Be("2a02:ff0::7");
++
++    [Fact]
++    public async Task UnknownSender_CantChooseItsOwnIp() =>
++        (await SeenIpAsync("203.0.113.9", "1.1.1.1", DockerNetwork)).Should().Be("203.0.113.9");
++
++    [Fact]
++    public async Task LocalDevelopment_StillWorksWithoutSettings() =>
++        (await SeenIpAsync("127.0.0.1", "85.105.1.2")).Should().Be("85.105.1.2");
++
++    [Theory]
++    [InlineData("172.30.0.0")]
++    [InlineData("0.0.0.0/0")]
++    [InlineData("docker")]
++    public async Task BadNetwork_StopsTheAppAtStartup(string network)
++    {
++        var act = () => SeenIpAsync("172.30.0.10", null, ("ReverseProxy:KnownNetworks:0", network));
++        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*KnownNetworks*");
++    }
++}
+diff --git a/tests/BookStore.Application.Tests/Seo/StorefrontSeoTests.cs b/tests/BookStore.Application.Tests/Seo/StorefrontSeoTests.cs
+new file mode 100644
+index 0000000..93ad8cf
+--- /dev/null
++++ b/tests/BookStore.Application.Tests/Seo/StorefrontSeoTests.cs
+@@ -0,0 +1,152 @@
++using System.Text.Json;
++using System.Text.RegularExpressions;
++using System.Xml.Linq;
++using BookStore.Application.Books;
++using BookStore.Application.Catalog;
++using BookStore.Application.Common;
++using BookStore.Application.Common.Localization;
++using BookStore.Application.Seo;
++using BookStore.Domain.Common;
++using FluentAssertions;
++
++namespace BookStore.Application.Tests.Seo;
++
++public class StorefrontSeoTests
++{
++    private const string Index =
++        """
++        <!doctype html>
++        <html lang="ar" dir="rtl">
++          <head>
++            <meta
++              name="description"
++              content="الوصف الافتراضي"
++            />
++            <title>كتاب أفندي</title>
++          </head>
++          <body><div id="root"></div></body>
++        </html>
++        """;
++
++    private static readonly StoreOptions Store = new()
++    {
++        Name = "كتاب أفندي",
++        LocalizedNames = new() { ["en"] = "Kitap Efendi" },
++        StorefrontBaseUrl = "https://shop.example"
++    };
++
++    private static PublicBookDto Book(
++        string title = "زاد المعاد", string description = "", string? cover = "/uploads/books/a.webp",
++        bool inStock = true, int reviews = 0) =>
++        new(1, "زاد-المعاد", title, null, "ابن القيم", "9789953", description, "Hardcover", 2400, "ar",
++            "مؤسسة الرسالة", null, 1, 1, 1, 1, 2400m, "TRY", inStock, cover, [], reviews > 0 ? 4.8m : null, reviews,
++            new BookCategoryDto(2, "شروح", "شروح الحديث", new CategoryRefDto(1, "الحديث", "الحديث")),
++            [new MuhaqqiqRefDto(1, "x", "شعيب الأرناؤوط")], null, 6, null, null, null, false, [], [], null, null, null,
++            null, null, title, "ابن القيم", null);
++
++    private static string Render(PageMeta meta) => StorefrontHtml.Render(Index, meta, "كتاب أفندي");
++
++    private static JsonElement ProductData(string html) => JsonDocument.Parse(
++        Regex.Match(html, "<script type=\"application/ld\\+json\">(.*?)</script>").Groups[1].Value).RootElement;
++
++    [Fact]
++    public void Book_GetsItsOwnTitleDescriptionAndPreview()
++    {
++        var html = Render(new PageMetaFactory(Store, Language.Ar).Book(Book()));
++
++        html.Should().Contain("<title>زاد المعاد – ابن القيم · كتاب أفندي</title>")
++            .And.NotContain("الوصف الافتراضي")
++            .And.Contain("تحقيق شعيب الأرناؤوط")
++            .And.Contain("<meta property=\"og:image\" content=\"https://shop.example/uploads/books/a.webp\" />")
++            .And.Contain("<link rel=\"canonical\" href=\"https://shop.example/books/%D8%B2");
++        Regex.Count(html, "name=\"description\"").Should().Be(1);
++        Regex.Count(html, "<title>").Should().Be(1);
++    }
++
++    [Fact]
++    public void ImagesOnTheirOwnDomain_KeepTheirAddress() =>
++        new PageMetaFactory(Store, Language.En).Book(Book(cover: "https://cdn.example/books/a.webp"))
++            .ImageUrl.Should().Be("https://cdn.example/books/a.webp");
++
++    [Fact]
++    public void ProductData_HasPriceAndAvailability_AndNoRatingWithoutReviews()
++    {
++        var factory = new PageMetaFactory(Store, Language.Ar);
++
++        var data = ProductData(Render(factory.Book(Book(inStock: false))));
++        data.GetProperty("offers").GetProperty("price").GetString().Should().Be("2400.00");
++        data.GetProperty("offers").GetProperty("availability").GetString().Should().EndWith("OutOfStock");
++        data.TryGetProperty("aggregateRating", out _).Should().BeFalse();
++
++        ProductData(Render(factory.Book(Book(reviews: 3)))).GetProperty("aggregateRating")
++            .GetProperty("reviewCount").GetInt32().Should().Be(3);
++    }
++
++    [Fact]
++    public void TextFromTheDatabase_CantBreakOutOfTheTags()
++    {
++        var html = Render(new PageMetaFactory(Store, Language.Ar)
++            .Book(Book("</title><script>alert(1)</script>", "\"><img src=x onerror=alert(1)> $1 " + new string('ا', 80))));
++
++        html.Should().NotContain("<script>alert").And.NotContain("<img");
++        ProductData(html).GetProperty("name").GetString().Should().Be("</title><script>alert(1)</script>");
++    }
++
++    [Fact]
++    public void EnglishPage_IsLeftToRight_WithItsOwnAddress()
++    {
++        var html = Render(new PageMetaFactory(Store, Language.En).Home());
++
++        html.Should().Contain("<html lang=\"en\" dir=\"ltr\">").And.Contain("href=\"https://shop.example/en\"");
++    }
++
++    [Fact]
++    public void MissingPage_IsNotIndexed() =>
++        Render(new PageMetaFactory(Store, Language.Ar).NotFound())
++            .Should().Contain("content=\"noindex\"").And.NotContain("canonical");
++
++    [Fact]
++    public void LongDescription_IsCutAtAWord()
++    {
++        var summary = PageMetaFactory.Summarize(string.Join(" ", Enumerable.Repeat("كلمة", 100)))!;
++
++        summary.Length.Should().BeLessThanOrEqualTo(160);
++        summary.Should().EndWith("كلمة…");
++    }
++
++    [Theory]
++    [InlineData("/", Language.Ar, "/")]
++    [InlineData("/en", Language.En, "/")]
++    [InlineData("/tr/books/x", Language.Tr, "/books/x")]
++    [InlineData("/english", Language.Ar, "/english")]
++    public void LanguageComesFromTheAddress(string path, Language language, string rest) =>
++        StorefrontPath.Split(path).Should().Be((language, rest));
++
++    [Fact]
++    public void Pages_IgnoreTheBrowserLanguage_ButTheApiUsesIt()
++    {
++        RequestLanguage.Resolve("/books/x", "en-US").Should().Be(Language.Ar);
++        RequestLanguage.Resolve("/tr/books/x", "en-US").Should().Be(Language.Tr);
++        RequestLanguage.Resolve("/api/books/x", "en-US").Should().Be(Language.En);
++        RequestLanguage.Resolve("/api/admin/books", "en-US").Should().Be(Language.Ar);
++    }
++
++    [Fact]
++    public void Sitemap_ListsEveryLanguage_WithItsAlternates()
++    {
++        XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9", xhtml = "http://www.w3.org/1999/xhtml";
++
++        var xml = XDocument.Parse(SitemapXml.Urls(Store, [Language.Ar, Language.En], ["/", "/books/a"]));
++
++        xml.Descendants(ns + "loc").Select(e => e.Value).Should().Equal(
++            "https://shop.example/", "https://shop.example/en",
++            "https://shop.example/books/a", "https://shop.example/en/books/a");
++        xml.Descendants(ns + "url").First().Elements(xhtml + "link").Select(e => (string)e.Attribute("hreflang")!)
++            .Should().Equal("ar", "en", "x-default");
++    }
++
++    [Fact]
++    public void ArabicOnlySitemap_HasNoAlternates() =>
++        SitemapXml.Urls(Store, [Language.Ar], ["/books/a"]).Should().NotContain("hreflang")
++            .And.StartWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>");
++}
+diff --git a/tests/BookStore.Domain.Tests/Catalog/CatalogSearchInfrastructureTests.cs b/tests/BookStore.Domain.Tests/Catalog/CatalogSearchInfrastructureTests.cs
+new file mode 100644
+index 0000000..2f87fe3
+--- /dev/null
++++ b/tests/BookStore.Domain.Tests/Catalog/CatalogSearchInfrastructureTests.cs
+@@ -0,0 +1,101 @@
++using BookStore.Application.Abstractions.Queries;
++using BookStore.Domain.Books;
++using BookStore.Infrastructure.Caching;
++using BookStore.Infrastructure.Persistence.Queries;
++using FluentAssertions;
++
++namespace BookStore.Domain.Tests.Catalog;
++
++public class CatalogSearchInfrastructureTests
++{
++    private static CatalogSearchFilter Filter(int[]? categories = null, decimal? minPrice = null, int page = 1) =>
++        new(null, [], categories, null, null, minPrice, null, null, null, false, false, null, CatalogSort.Newest, page, 24);
++
++    [Fact]
++    public void ArabicWord_IsFoundBehindItsParticles() =>
++        FullTextTerm.For("حديث").Should().Contain("\"حديث*\"").And.Contain("\"الحديث*\"").And.Contain("\"والحديث*\"")
++            .And.Contain("\"للحديث*\"");
++
++    [Fact]
++    public void LatinWord_IsAPlainPrefix() => FullTextTerm.For("hadis").Should().Be("\"hadis*\"");
++
++    [Theory]
++    [InlineData("a\" OR \"b")]
++    [InlineData("")]
++    public void AnythingButOneWord_IsRefused(string input)
++    {
++        var act = () => FullTextTerm.For(input);
++        act.Should().Throw<ArgumentException>();
++    }
++
++    [Fact]
++    public void SameFilters_ShareOneCacheEntry()
++    {
++        CatalogCacheKeys.For(Filter([3, 1], 100m, page: 2)).Should().Be(CatalogCacheKeys.For(Filter([1, 3], 100.00m)));
++        CatalogCacheKeys.For(Filter([])).Should().NotBe(CatalogCacheKeys.For(Filter()));
++    }
++
++    [Fact]
++    public async Task ManyRequestsAtOnce_ComputeOnce()
++    {
++        using var cache = new CatalogCache();
++        var runs = 0;
++        var gate = new TaskCompletionSource();
++
++        async Task<string> Compute()
++        {
++            Interlocked.Increment(ref runs);
++            await gate.Task;
++            return "result";
++        }
++
++        var requests = Enumerable.Range(0, 50)
++            .Select(_ => cache.GetOrCreateAsync("k", TimeSpan.FromMinutes(1), Compute)).ToList();
++        gate.SetResult();
++
++        (await Task.WhenAll(requests)).Should().OnlyContain(r => r == "result");
++        runs.Should().Be(1);
++    }
++
++    [Fact]
++    public async Task VisitorLeaving_DoesntCancelTheOthers()
++    {
++        using var cache = new CatalogCache();
++        using var leaving = new CancellationTokenSource();
++        var gate = new TaskCompletionSource<string>();
++
++        var first = cache.GetOrCreateAsync("k", TimeSpan.FromMinutes(1), () => gate.Task, leaving.Token);
++        var second = cache.GetOrCreateAsync("k", TimeSpan.FromMinutes(1), () => gate.Task);
++        await leaving.CancelAsync();
++        gate.SetResult("result");
++
++        await first.Invoking(t => t).Should().ThrowAsync<OperationCanceledException>();
++        (await second).Should().Be("result");
++    }
++
++    [Fact]
++    public async Task Failures_AreNotCached()
++    {
++        using var cache = new CatalogCache();
++        var failing = () => cache.GetOrCreateAsync<string>(
++            "k", TimeSpan.FromMinutes(1), () => throw new InvalidOperationException());
++
++        await failing.Should().ThrowAsync<InvalidOperationException>();
++        (await cache.GetOrCreateAsync("k", TimeSpan.FromMinutes(1), () => Task.FromResult("ok"))).Should().Be("ok");
++    }
++
++    [Fact]
++    public async Task ResultComputedDuringAnEdit_IsNotServedAfterIt()
++    {
++        using var cache = new CatalogCache();
++        var gate = new TaskCompletionSource<string>();
++
++        var beforeEdit = cache.GetOrCreateAsync("k", TimeSpan.FromMinutes(1), () => gate.Task);
++        cache.Clear();
++        gate.SetResult("old price");
++        await beforeEdit;
++
++        (await cache.GetOrCreateAsync("k", TimeSpan.FromMinutes(1), () => Task.FromResult("new price")))
++            .Should().Be("new price");
++    }
++}
+diff --git a/web/src/pages/book/BookPage.tsx b/web/src/pages/book/BookPage.tsx
+index 47e64c8..c339ecf 100644
+--- a/web/src/pages/book/BookPage.tsx
++++ b/web/src/pages/book/BookPage.tsx
+@@ -127,7 +127,8 @@ export default function BookPage() {
+ 
+   return (
+     <div className={styles.page}>
+-      <DocumentTitle title={book.title} />
++      {/* Same as the server's title (PageMetaFactory.Book): Google reads this one. */}
++      <DocumentTitle title={`${book.title} – ${book.author}`} />
+       <div className="wrap">
+         <Breadcrumbs items={crumbs(book, tc('ui.home'))} />
+ 
