@@ -1,0 +1,71 @@
+/* The middle column of «اسأل أفندي»: header + conversation (spec 5.2). */
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: calc(100dvh - 190px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--paper);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-block-end: 1px solid var(--line);
+  border-start-start-radius: 24px;
+  border-start-end-radius: 24px;
+  background: var(--card);
+}
+
+.name {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.status {
+  color: #2e7d4f;
+  font-size: 12.5px;
+}
+
+.newChat {
+  margin-inline-start: auto;
+}
+
+/* «أفندي في استراحة الآن». */
+.break {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.breakTitle {
+  font-family: var(--font-serif);
+  font-size: 24px;
+}
+
+.breakText {
+  max-inline-size: 420px;
+  color: var(--ink3);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.breakActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-block-start: 8px;
+}
+
+/* Small phones: an icon-only «محادثة جديدة». */
+@media (max-width: 479px) {
+  .newChatText {
+    display: none;
+  }
+}

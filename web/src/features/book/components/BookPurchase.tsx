@@ -14,6 +14,7 @@ import { bookKeys } from '@/features/book/queries';
 import { MAX_QUANTITY, useCartStore } from '@/features/cart/cartStore';
 import { addToCartWithFeedback } from '@/features/catalog/addToCart';
 import type { BookSummary, PublicBook } from '@/features/catalog/types';
+import { BookAskBox } from '@/features/efendi/components/BookAskBox';
 import { useLibrary, useToggleOwned } from '@/features/library/queries';
 import { useShippingSummary } from '@/features/store/queries';
 import { WishlistButton } from '@/features/wishlist/WishlistButton';
@@ -26,12 +27,9 @@ import { Button } from '@/shared/ui/Button/Button';
 import { FormAlert, TextField } from '@/shared/ui/form/Field';
 import { Icon } from '@/shared/ui/Icon/Icon';
 import { QuantityStepper } from '@/shared/ui/QuantityStepper/QuantityStepper';
-import { Spark } from '@/shared/ui/Spark/Spark';
 import { toast } from '@/shared/ui/toast/toastStore';
 
 import styles from './BookPurchase.module.css';
-
-const ASK_PRESETS = ['ask1', 'ask2', 'ask3'] as const;
 
 function editionText(edition: BookSummary): string {
   return edition.editionLabel ?? (edition.volumes ? volumesLabel(edition.volumes) : edition.title);
@@ -103,7 +101,12 @@ function NotifyMeForm({ book }: { book: PublicBook }) {
   if (sentTo) {
     return (
       <FormAlert tone="success">
-        <Trans t={t} i18nKey="sent" values={{ email: sentTo }} components={{ b: <b dir="ltr" /> }} />
+        <Trans
+          t={t}
+          i18nKey="sent"
+          values={{ email: sentTo }}
+          components={{ b: <b dir="ltr" /> }}
+        />
       </FormAlert>
     );
   }
@@ -248,26 +251,7 @@ export function BookPurchase({ book }: { book: PublicBook }) {
 
       <OwnedToggle bookId={book.id} />
 
-      <div className={styles.ask}>
-        <p className={styles.askTitle}>
-          <Spark size={15} /> {t('askTitle')}
-        </p>
-        <ul className={styles.askList}>
-          {ASK_PRESETS.map((key) => {
-            const question = t(key);
-            return (
-              <li key={key}>
-                <Link
-                  to={`${paths.askEfendi}?${new URLSearchParams({ book: book.slug, q: question }).toString()}`}
-                  className={styles.askChip}
-                >
-                  {question}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      <BookAskBox book={book} />
 
       <ul className={styles.trust}>
         <li>

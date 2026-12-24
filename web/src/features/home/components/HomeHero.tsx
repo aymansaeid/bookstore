@@ -3,18 +3,19 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 
 import { paths } from '@/app/paths';
+import { MAX_MESSAGE_LENGTH, useEfendiStore } from '@/features/assistant/efendiStore';
+import { useEfendiAvailable } from '@/features/assistant/queries';
 import { BookCover } from '@/features/catalog/components/BookCover';
 import { useCatalogSearch } from '@/features/catalog/queries';
 import { useStoreStats } from '@/features/store/queries';
 import { formatAmount, formatCount, formatMoney } from '@/shared/lib/format';
+import { ButtonLink } from '@/shared/ui/Button/Button';
 import { EffendiAvatar } from '@/shared/ui/EffendiAvatar/EffendiAvatar';
 import { Icon } from '@/shared/ui/Icon/Icon';
 
 import styles from './HomeHero.module.css';
 
 const SUGGESTIONS = ['hero.suggestion1', 'hero.suggestion2', 'hero.suggestion3'] as const;
-
-const askUrl = (q: string) => `${paths.askEfendi}?${new URLSearchParams({ q }).toString()}`;
 
 /** Live figures from /api/store/stats; each one only when it is meaningful. */
 function TrustFigures() {
@@ -104,6 +105,13 @@ export function HomeHero() {
   const { t } = useTranslation('home');
   const navigate = useNavigate();
   const [question, setQuestion] = useState('');
+  const available = useEfendiAvailable();
+
+  // The first question goes now; /ask shows it with Efendi's reply as it arrives.
+  const ask = (text: string) => {
+    if (text.trim() !== '') void useEfendiStore.getState().send(text);
+    void navigate(paths.askEfendi);
+  };
 
   return (
     <section className={styles.hero} aria-labelledby="hero-title">
@@ -111,67 +119,69 @@ export function HomeHero() {
         <div className={styles.copy}>
           <p className={styles.badge}>{t('hero.badge')}</p>
           <h1 id="hero-title" className={styles.title}>
-            <Trans t={t} i18nKey="hero.title" components={{ em: <em /> }} />
+            <Trans
+              t={t}
+              i18nKey={available ? 'hero.title' : 'hero.titleOff'}
+              components={{ em: <em /> }}
+            />
           </h1>
-          <p className={styles.lead}>{t('hero.lead')}</p>
+          <p className={styles.lead}>{available ? t('hero.lead') : t('hero.leadOff')}</p>
 
-          <form
-            className={styles.ask}
-            role="search"
-            aria-label={t('hero.ask')}
-            onSubmit={(event) => {
-              event.preventDefault();
-              const q = question.trim();
-              void navigate(q ? askUrl(q) : paths.askEfendi);
-            }}
-          >
-            <div className={styles.askRow}>
-              <EffendiAvatar size={44} className={styles.askAvatar} />
-              <label htmlFor="hero-ask" className="sr-only">
-                {t('hero.ask')}
-              </label>
-              <input
-                id="hero-ask"
-                className={styles.askInput}
-                type="text"
-                maxLength={300}
-                placeholder={t('hero.placeholder')}
-                value={question}
-                onChange={(event) => {
-                  setQuestion(event.target.value);
-                }}
-              />
-              <Link
-                to={`${paths.askEfendi}?mode=photo`}
-                className={styles.tool}
-                aria-label={t('hero.photo')}
-              >
-                <Icon name="cam" size={20} />
-              </Link>
-              <Link
-                to={`${paths.askEfendi}?mode=voice`}
-                className={styles.tool}
-                aria-label={t('hero.voice')}
-              >
-                <Icon name="mic" size={20} />
-              </Link>
-              <button type="submit" className={styles.send} aria-label={t('hero.ask')}>
-                <Icon name="send" size={20} />
-              </button>
-            </div>
-            <ul className={styles.suggestions} aria-label={t('hero.suggestionsLabel')}>
-              {SUGGESTIONS.map((key) => {
-                const suggestion = t(key);
-                return (
-                  <li key={key}>
-                    <Link to={askUrl(suggestion)} className={styles.suggestion}>
-                      {suggestion}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </form>
+          {available ? (
+            <form
+              className={styles.ask}
+              role="search"
+              aria-label={t('hero.ask')}
+              onSubmit={(event) => {
+                event.preventDefault();
+                ask(question);
+              }}
+            >
+              <div className={styles.askRow}>
+                <EffendiAvatar size={44} className={styles.askAvatar} />
+                <label htmlFor="hero-ask" className="sr-only">
+                  {t('hero.ask')}
+                </label>
+                <input
+                  id="hero-ask"
+                  className={styles.askInput}
+                  type="text"
+                  maxLength={MAX_MESSAGE_LENGTH}
+                  placeholder={t('hero.placeholder')}
+                  enterKeyHint="send"
+                  value={question}
+                  onChange={(event) => {
+                    setQuestion(event.target.value);
+                  }}
+                />
+                <button type="submit" className={styles.send} aria-label={t('hero.ask')}>
+                  <Icon name="send" size={20} />
+                </button>
+              </div>
+              <ul className={styles.suggestions} aria-label={t('hero.suggestionsLabel')}>
+                {SUGGESTIONS.map((key) => {
+                  const suggestion = t(key);
+                  return (
+                    <li key={key}>
+                      <button
+                        type="button"
+                        className={styles.suggestion}
+                        onClick={() => {
+                          ask(suggestion);
+                        }}
+                      >
+                        {suggestion}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </form>
+          ) : (
+            <ButtonLink to={paths.search} variant="red" className={styles.browse}>
+              {t('hero.browse')}
+            </ButtonLink>
+          )}
 
           <TrustFigures />
         </div>

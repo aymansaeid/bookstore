@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { paths } from '@/app/paths';
+import { useEfendiAvailable } from '@/features/assistant/queries';
 import { cx } from '@/shared/lib/cx';
 import { EffendiAvatar } from '@/shared/ui/EffendiAvatar/EffendiAvatar';
 
@@ -19,6 +20,7 @@ const COMPACT_AFTER_PX = 240;
 export function EfendiFab() {
   const { t } = useTranslation();
   const [compact, setCompact] = useState(false);
+  const efendi = useEfendiAvailable();
 
   useEffect(() => {
     let frame = 0;
@@ -37,6 +39,7 @@ export function EfendiFab() {
     };
   }, []);
 
+  if (!efendi) return null;
   return (
     <Link
       to={paths.askEfendi}

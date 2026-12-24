@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { UI_DIRECTION } from '@/app/locale';
 import { paths } from '@/app/paths';
+import { useEfendiAvailable } from '@/features/assistant/queries';
 import { AccountHeader } from '@/features/account/components/AccountHeader';
 import shared from '@/features/account/components/account.module.css';
 import { OrderCard } from '@/features/account/components/OrderCard';
@@ -23,6 +24,7 @@ const RECENT = 3;
 /** «لوحتي» (spec 5.9): greeting, four number cards, latest orders. */
 export default function AccountDashboardPage() {
   const { t } = useTranslation('account');
+  const efendi = useEfendiAvailable();
   const { customer } = useSession();
   const summary = useCustomerSummary();
   const orders = useMyOrders();
@@ -40,9 +42,11 @@ export default function AccountDashboardPage() {
         title={t('dashboard.hello', { name: customer?.firstName ?? '' })}
         description={t('dashboard.lead')}
         action={
-          <ButtonLink to={paths.askEfendi} variant="ink" size="sm">
-            <Spark /> {t('dashboard.ask')}
-          </ButtonLink>
+          efendi ? (
+            <ButtonLink to={paths.askEfendi} variant="ink" size="sm">
+              <Spark /> {t('dashboard.ask')}
+            </ButtonLink>
+          ) : undefined
         }
       />
 

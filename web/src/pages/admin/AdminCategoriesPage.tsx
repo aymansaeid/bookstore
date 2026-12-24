@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'; 677
+import { useEffect, useRef, useState } from 'react';
 
 import type { AdminCategory } from '@/features/admin/catalog/api';
 import { CategoryForm } from '@/features/admin/catalog/components/CategoryForm';

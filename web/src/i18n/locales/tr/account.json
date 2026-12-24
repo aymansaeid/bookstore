@@ -62,9 +62,9 @@
   },
   "chats": {
     "title": "Efendi ile sohbetlerim",
-    "text": "Efendi ile sohbetleriniz burada saklanacak; dönüp kaldığınız yerden devam edebileceksiniz.",
-    "soon": "Akıllı asistan hazırlanıyor; kullanıma açıldığında size bildireceğiz.",
-    "meet": "Efendi'yi tanıyın"
+    "text": "Efendi ile mevcut sohbetiniz hesabınıza kaydedildi; onu «Efendi'ye sor» sayfasında bulursunuz.",
+    "soon": "Önceki tüm sohbetlerinizin listesi yakında burada.",
+    "meet": "Sohbetinize devam edin"
   },
   "following": {
     "title": "Muhakkik bildirimleri",

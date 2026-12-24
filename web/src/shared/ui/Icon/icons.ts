@@ -51,6 +51,7 @@ export const ICON_PATHS = {
   sparkle:
     '<path d="M12 3l1.8 5.7L19.5 10.5l-5.7 1.8L12 18l-1.8-5.7L4.5 10.5l5.7-1.8z"/><path d="M19 3v4M21 5h-4"/>',
   pause: '<path d="M9 5v14M15 5v14"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   play: '<path d="M8 5.5v13l10-6.5z"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
   bank: '<path d="M3 9.5 12 4l9 5.5z"/><path d="M5 10v7M9.7 10v7M14.3 10v7M19 10v7M3 20h18"/>',

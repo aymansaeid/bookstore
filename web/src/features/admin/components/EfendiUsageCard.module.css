@@ -1,0 +1,106 @@
+/* «استهلاك أفندي هذا الشهر» on the admin dashboard. */
+.card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.sub,
+.muted {
+  color: var(--gray);
+  font-size: 13px;
+}
+
+.amounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.amounts b {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+.amounts span {
+  color: var(--gray);
+  font-size: 14px;
+}
+
+.track {
+  overflow: hidden;
+  block-size: 10px;
+  border-radius: var(--r-pill);
+  background: var(--paper2);
+}
+
+.track span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--green, #2e7d4f);
+  transition: inline-size 0.3s ease;
+}
+
+/* 80% of the budget: amber; all of it: red. */
+.high span {
+  background: var(--gold);
+}
+
+.full span {
+  background: var(--red);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.facts div {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.facts dt {
+  color: var(--gray);
+  font-size: 12px;
+}
+
+.facts dd {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.skeleton {
+  block-size: 120px;
+  border-radius: 16px;
+  background: var(--paper2);
+}
+
+@media (max-width: 379px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

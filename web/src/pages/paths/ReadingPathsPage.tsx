@@ -2,6 +2,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import { paths } from '@/app/paths';
+import { useEfendiAvailable } from '@/features/assistant/queries';
 import { PathCard } from '@/features/paths/components/PathCard';
 import { useReadingPaths } from '@/features/paths/queries';
 import { levelLabel, type ReaderLevel } from '@/shared/api/enums';
@@ -21,6 +22,7 @@ const isLevel = (value: string | null): value is ReaderLevel =>
 /** «مسارات القراءة» (spec 5.5, API §7d): every curated path, filterable by level. */
 export default function ReadingPathsPage() {
   const { t } = useTranslation('paths', { keyPrefix: 'list' });
+  const efendi = useEfendiAvailable();
   const { t: tCommon } = useTranslation();
   const [params, setParams] = useSearchParams();
   const raw = params.get('level');
@@ -53,9 +55,11 @@ export default function ReadingPathsPage() {
           <p>
             <Trans t={t} i18nKey="soon" components={{ b: <b /> }} />
           </p>
-          <ButtonLink to={paths.askEfendi} variant="ghost" size="sm">
-            {t('meet')}
-          </ButtonLink>
+          {efendi && (
+            <ButtonLink to={paths.askEfendi} variant="ghost" size="sm">
+              {t('meet')}
+            </ButtonLink>
+          )}
         </aside>
 
         <div className={styles.filters} role="group" aria-label={t('levels')}>

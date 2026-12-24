@@ -44,6 +44,7 @@
     "ask1": "Is it suitable for beginners?",
     "ask2": "How do the editions differ?",
     "ask3": "What should I read before it?",
+    "askPlaceholder": "Or write your own question about this book…",
     "freeShipping": "Free shipping within Turkey over {{amount}}",
     "shipping": "We ship within Turkey and worldwide",
     "original": "Original edition from {{publisher}}",
