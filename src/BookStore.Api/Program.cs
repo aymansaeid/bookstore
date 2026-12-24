@@ -97,6 +97,7 @@ try
         options.AddPolicy("review-submit", ctx => PerIp(ctx, 5));
         options.AddPolicy("checkout", ctx => PerIp(ctx, 10));
         options.AddPolicy("quote", ctx => PerIp(ctx, 30));
+        options.AddPolicy("assistant", ctx => PerIp(ctx, 6));
     });
 
     var app = builder.Build();

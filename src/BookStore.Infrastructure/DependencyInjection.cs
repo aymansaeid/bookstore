@@ -7,7 +7,9 @@ using BookStore.Application.Abstractions.Queries;
 using BookStore.Application.Abstractions.Repositories;
 using BookStore.Application.Abstractions.Reviews.Queries;
 using BookStore.Application.Abstractions.Storage;
+using BookStore.Application.Assistant;
 using BookStore.Application.Payments;
+using BookStore.Infrastructure.Assistant;
 using BookStore.Infrastructure.Auth;
 using BookStore.Infrastructure.Caching;
 using BookStore.Infrastructure.Emails;
@@ -15,9 +17,11 @@ using BookStore.Infrastructure.Health;
 using BookStore.Infrastructure.Inventory;
 using BookStore.Infrastructure.Outbox;
 using BookStore.Infrastructure.Payments;
+using Microsoft.Extensions.Options;
 
 // using BookStore.Infrastructure.Payments;
 using BookStore.Infrastructure.Persistence;
+using BookStore.Infrastructure.Persistence.Assistant;
 using BookStore.Infrastructure.Persistence.Auditing;
 using BookStore.Infrastructure.Persistence.Interceptors;
 using BookStore.Infrastructure.Persistence.Payments;
@@ -235,6 +239,39 @@ public static class DependencyInjection
 
         services.AddScoped<IAdminInsightQueries, AdminInsightQueries>();
 
+
+        services.AddOptions<AssistantOptions>()
+    .Bind(configuration.GetSection(AssistantOptions.SectionName))
+    .Validate(o => o.MonthlyBudgetUsd is >= 0 and <= 1000, "Assistant:MonthlyBudgetUsd must be between 0 and 1000.")
+    .Validate(o => o.MaxOutputTokens is >= 256 and <= 8000, "Assistant:MaxOutputTokens must be between 256 and 8000.")
+    .Validate(o => o.MaxToolRounds is >= 1 and <= 8, "Assistant:MaxToolRounds must be between 1 and 8.")
+    .Validate(o => o.HistoryTurns is >= 0 and <= 20, "Assistant:HistoryTurns must be between 0 and 20.")
+    .Validate(o => o.Provider != AiProviderKind.Claude || !string.IsNullOrWhiteSpace(o.Claude.ApiKey),
+        "Assistant:Claude:ApiKey is required. Set it with: dotnet user-secrets set \"Assistant:Claude:ApiKey\" \"sk-ant-...\"")
+    .ValidateOnStart();
+
+        services.AddScoped<IAiConversationRepository, AiConversationRepository>();
+        services.AddScoped<IAssistantUsageQueries, AssistantUsageQueries>();
+
+        var assistantProvider = configuration.GetSection(AssistantOptions.SectionName)
+            .GetValue<AiProviderKind?>(nameof(AssistantOptions.Provider)) ?? AiProviderKind.Claude;
+
+        if (assistantProvider == AiProviderKind.Claude)
+        {
+            services.AddHttpClient<ClaudeChatProvider>((sp, client) =>
+            {
+                var claude = sp.GetRequiredService<IOptions<AssistantOptions>>().Value.Claude;
+                client.BaseAddress = new Uri(claude.BaseUrl);
+                client.Timeout = TimeSpan.FromSeconds(claude.TimeoutSeconds);
+                client.DefaultRequestHeaders.Add("x-api-key", claude.ApiKey);
+                client.DefaultRequestHeaders.Add("anthropic-version", claude.ApiVersion);
+            });
+            services.AddScoped<IAiChatProvider>(sp => sp.GetRequiredService<ClaudeChatProvider>());
+        }
+        else
+        {
+            services.AddSingleton<IAiChatProvider, DisabledChatProvider>();
+        }
 
         return services;
     }

@@ -11,6 +11,7 @@ using BookStore.Application.Orders.Checkout;
 using BookStore.Application.ReadingPaths;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using BookStore.Application.Assistant;
 
 namespace BookStore.Application;
 
@@ -52,6 +53,12 @@ public static class DependencyInjection
         services.AddScoped<LoyaltyReader>();
 
         services.AddScoped<LegalDocumentResolver>();
+
+
+        services.AddScoped<AssistantToolbox>();
+        services.AddScoped<AssistantPromptBuilder>();
+        services.AddScoped<AssistantBookCards>();
+
 
         return services;
     }
