@@ -1,4 +1,5 @@
-﻿using BookStore.Domain.Auth;
+﻿using BookStore.Domain.Assistant;
+using BookStore.Domain.Auth;
 using BookStore.Domain.Books;
 using BookStore.Domain.Catalog;
 using BookStore.Domain.Coupons;
@@ -51,6 +52,8 @@ public sealed class BookStoreDbContext(DbContextOptions<BookStoreDbContext> opti
     public DbSet<PathEnrollment> PathEnrollments => Set<PathEnrollment>();
 
     public DbSet<LoyaltyTransaction> LoyaltyTransactions => Set<LoyaltyTransaction>();
+
+    public DbSet<AiConversation> AiConversations => Set<AiConversation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
