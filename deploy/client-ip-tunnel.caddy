@@ -1,0 +1,3 @@
+# Visitors come through Cloudflare Tunnel, which sets CF-Connecting-IP itself.
+# Nothing else can reach this server: Caddy listens on 127.0.0.1 only.
+header_up -X-Forwarded-For

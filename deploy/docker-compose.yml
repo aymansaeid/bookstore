@@ -1,0 +1,147 @@
+# Kitap Efendi on one server. Everything is configured in deploy/.env
+# (copy .env.example, or run ./init-env.sh). Start: docker compose up -d --build
+name: kitapefendi
+
+x-restart: &restart
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  db:
+    <<: *restart
+    build: { context: .., dockerfile: deploy/db.Dockerfile, target: db }
+    image: kitapefendi/db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in deploy/.env}
+      MSSQL_MEMORY_LIMIT_MB: "2560"
+      MSSQL_AGENT_ENABLED: "false"
+    volumes:
+      - db-data:/var/opt/mssql
+      - db-backups:/var/opt/mssql/backup
+    networks: [internal]
+
+  # Brings the database up to date, then exits. The API waits for it.
+  migrate:
+    build: &app-build
+      context: ..
+      dockerfile: deploy/app.Dockerfile
+      target: migrator
+      args:
+        CONFIGURATION: ${BUILD_CONFIGURATION:-Release}
+      secrets: [sixlabors]
+    image: kitapefendi/migrator
+    command: ["--connection", "Server=db;Database=BookStoreDB;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True"]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+    restart: "no"
+
+  api:
+    <<: *restart
+    build: { <<: *app-build, target: api }
+    image: kitapefendi/api
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      ConnectionStrings__BookStoreDB: "Server=db;Database=BookStoreDB;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True;Max Pool Size=200"
+      Store__StorefrontBaseUrl: ${SITE_URL:?Set SITE_URL in deploy/.env}
+      Store__AdminBaseUrl: ${SITE_URL}/admin
+      Store__SupportEmail: ${SUPPORT_EMAIL:?Set SUPPORT_EMAIL in deploy/.env}
+      Storefront__Languages__0: ar
+      Cors__AllowedOrigins__0: ${SITE_URL}
+      ReverseProxy__KnownNetworks__0: 172.30.0.0/24
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Run deploy/init-env.sh}
+      CustomerJwt__SigningKey: ${CUSTOMER_JWT_SIGNING_KEY:?Run deploy/init-env.sh}
+      AdminSeed__Email: ${ADMIN_EMAIL:-}
+      AdminSeed__Password: ${ADMIN_PASSWORD:-}
+      Payments__Provider: None
+      MEDIATR_LICENSE_KEY: ${MEDIATR_LICENSE_KEY:-}
+      Assistant__Provider: ${ASSISTANT_PROVIDER:-Disabled}
+      Assistant__Claude__ApiKey: ${ANTHROPIC_API_KEY:-}
+      Assistant__IpHashSalt: ${ASSISTANT_IP_SALT:?Run deploy/init-env.sh}
+      Email__Provider: ${EMAIL_PROVIDER:-Logging}
+      Email__SmtpHost: ${SMTP_HOST:-}
+      Email__SmtpPort: ${SMTP_PORT:-587}
+      Email__SmtpUsername: ${SMTP_USERNAME:-}
+      Email__SmtpPassword: ${SMTP_PASSWORD:-}
+      Email__FromEmail: ${EMAIL_FROM:-${SUPPORT_EMAIL}}
+      FileStorage__Provider: ${FILE_STORAGE:-Local}
+      R2__AccountId: ${R2_ACCOUNT_ID:-}
+      R2__Bucket: ${R2_IMAGES_BUCKET:-}
+      R2__AccessKeyId: ${R2_ACCESS_KEY_ID:-}
+      R2__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
+      R2__PublicBaseUrl: ${R2_PUBLIC_URL:-}
+    volumes:
+      - uploads:/app/wwwroot/uploads
+      - api-logs:/app/logs
+    networks:
+      internal: {}
+      web: { ipv4_address: 172.30.0.10 }
+
+  web:
+    <<: *restart
+    build: { <<: *app-build, target: web }
+    image: kitapefendi/web
+    depends_on: [api]
+    environment:
+      ACCESS_MODE: ${ACCESS_MODE:-direct}
+    ports:
+      # direct: open to the internet (testing on the server's IP).
+      # tunnel: only Cloudflare Tunnel on this machine can reach it.
+      - "${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
+    networks:
+      web: { ipv4_address: 172.30.0.20 }
+
+  backup:
+    <<: *restart
+    build: { context: .., dockerfile: deploy/db.Dockerfile, target: backup }
+    image: kitapefendi/backup
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD}
+      TZ: Europe/Istanbul
+      BACKUP_TIME: ${BACKUP_TIME:-04:00}
+      KEEP_LOCAL_DAYS: ${KEEP_LOCAL_DAYS:-7}
+      KEEP_REMOTE_DAYS: ${KEEP_REMOTE_DAYS:-30}
+      R2_BACKUP_BUCKET: ${R2_BACKUP_BUCKET:-}
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      RCLONE_CONFIG_R2_ENDPOINT: https://${R2_ACCOUNT_ID:-none}.r2.cloudflarestorage.com
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+    volumes:
+      - db-backups:/var/opt/mssql/backup
+    networks: [internal]
+
+  # Only with: docker compose --profile tunnel up -d   (after the domain is on Cloudflare)
+  tunnel:
+    <<: *restart
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [web]
+    networks: [web]
+
+networks:
+  internal: {}
+  web:
+    ipam:
+      config: [{ subnet: 172.30.0.0/24 }]
+
+volumes:
+  db-data: {}
+  db-backups: {}
+  uploads: {}
+  api-logs: {}
+
+secrets:
+  sixlabors:
+    file: ./secrets/sixlabors.lic
