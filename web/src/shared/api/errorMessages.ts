@@ -28,6 +28,8 @@ const ADMIN_MESSAGES: Readonly<Record<string, string>> = {
   'Book.DuplicateSlug': 'يوجد كتاب آخر بهذا الرابط. غيّر الرابط أو العنوان.',
   'Book.InvalidSlug': 'لا يصلح هذا الرابط. استخدم حروفاً أو أرقاماً.',
   'Book.InvalidImage': 'تعذّرت قراءة الصورة. استخدم JPEG أو PNG أو WebP حتى ٥ ميغابايت.',
+  'Import.FileMissing': 'اختر ملف Excel (حتى ١٠ ميغابايت).',
+  'Import.NotXlsx': 'يجب أن يكون الملف بصيغة ‎.xlsx. افتحه في Excel واحفظه بهذه الصيغة.',
   'Book.ImageNotFound': 'لم تعد هذه الصورة موجودة. حدّث الصفحة.',
   'Book.TooManyImages': 'وصلت إلى الحد الأقصى: ٨ صور. احذف صورة لرفع أخرى.',
   'Book.InvalidReorderList': 'تغيّرت صور الكتاب. حدّث الصفحة وأعد الترتيب.',

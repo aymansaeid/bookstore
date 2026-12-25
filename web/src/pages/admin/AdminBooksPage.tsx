@@ -38,7 +38,6 @@ const linkFor = (book: AdminBook, filter: Filter) =>
     ? `${paths.admin.book(book.id)}?lang=${filter.slice(-2)}#translations`
     : paths.admin.book(book.id);
 
-
 /** Books (API §10): every book, hidden ones too, with exact stock. Filtered here. */
 export default function AdminBooksPage() {
   const [params, setParams] = useSearchParams();
@@ -65,9 +64,14 @@ export default function AdminBooksPage() {
         title="الكتب والطبعات"
         meta={books.data ? <span>{booksPhrase(books.data.length)}</span> : undefined}
         actions={
-          <ButtonLink to={paths.admin.newBook} variant="ink" size="sm">
-            + كتاب جديد
-          </ButtonLink>
+          <>
+            <ButtonLink to={paths.admin.importBooks} variant="ghost" size="sm">
+              استيراد من Excel
+            </ButtonLink>
+            <ButtonLink to={paths.admin.newBook} variant="ink" size="sm">
+              + كتاب جديد
+            </ButtonLink>
+          </>
         }
       />
 
@@ -134,7 +138,7 @@ export default function AdminBooksPage() {
                 <th scope="col">الكتاب</th>
                 <th scope="col">السعر</th>
                 <th scope="col">متاح / في المستودع</th>
-                   <th scope="col">الترجمة</th>
+                <th scope="col">الترجمة</th>
                 <th scope="col">الحالة</th>
               </tr>
             </thead>
@@ -149,7 +153,9 @@ export default function AdminBooksPage() {
                           {cover && <img src={cover.url} alt="" loading="lazy" />}
                         </span>
                         <span className={local.bookText}>
-                          <Link to={linkFor(book, filter?.id ?? 'all')} className={styles.rowLink}>                            {book.title}
+                          <Link to={linkFor(book, filter?.id ?? 'all')} className={styles.rowLink}>
+                            {' '}
+                            {book.title}
                           </Link>
                           <span className={styles.sub}>
                             {book.author}
@@ -180,7 +186,7 @@ export default function AdminBooksPage() {
                       </b>{' '}
                       / {formatCount(book.stockQuantity)}
                     </td>
-                      <td data-label="الترجمة">
+                    <td data-label="الترجمة">
                       <span className={local.langs}>
                         {(['en', 'tr'] as const).map((code) => {
                           const done = book.translations.includes(code);

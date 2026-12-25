@@ -146,6 +146,7 @@ const adminRoutes: RouteObject[] = [
   { path: 'books', lazy: lazyComponent(() => import('@/pages/admin/AdminBooksPage')) },
   // Static "new" outranks the dynamic ":id" segment, so both share the editor.
   { path: 'books/new', lazy: lazyComponent(() => import('@/pages/admin/AdminBookEditorPage')) },
+  { path: 'books/import', lazy: lazyComponent(() => import('@/pages/admin/AdminBookImportPage')) },
   { path: 'books/:id', lazy: lazyComponent(() => import('@/pages/admin/AdminBookEditorPage')) },
   { path: 'inventory', lazy: lazyComponent(() => import('@/pages/admin/AdminInventoryPage')) },
   { path: 'categories', lazy: lazyComponent(() => import('@/pages/admin/AdminCategoriesPage')) },
