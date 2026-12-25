@@ -1,9 +1,11 @@
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { paths } from '@/app/paths';
+import { MAX_MESSAGE_LENGTH, useEfendiStore } from '@/features/assistant/efendiStore';
+import { useEfendiAvailable } from '@/features/assistant/queries';
 import { useSession } from '@/features/auth/session';
 import { BookList } from '@/features/catalog/components/BookList';
 import { useCatalogSearch, useCategories } from '@/features/catalog/queries';
@@ -241,18 +243,24 @@ export function CategoryTiles() {
 }
 
 const EFENDI_FEATURES = [
-  { icon: 'search', key: 'search' },
-  { icon: 'book', key: 'compare' },
-  { icon: 'cam', key: 'photo' },
-  { icon: 'check', key: 'summary' },
-] as const satisfies readonly { icon: IconName; key: string }[];
+  { icon: 'book', key: 'compare', live: true },
+  { icon: 'search', key: 'search', live: false },
+  { icon: 'cam', key: 'photo', live: false },
+  { icon: 'check', key: 'summary', live: false },
+] as const satisfies readonly { icon: IconName; key: string; live: boolean }[];
 
 /**
- * Spec 5.1 §7 «بائع كتب عالِم». The assistant isn't live yet, so this shows
- * what's coming (marked «قريباً») instead of a staged sample conversation.
+ * Spec 5.1 §7 «بائع كتب عالِم»: a question field that opens /ask with the
+ * question sent. What Efendi can't do yet keeps its «قريباً» badge. Hidden
+ * entirely while Efendi is off.
  */
 export function EfendiTeaser() {
   const { t } = useTranslation('home', { keyPrefix: 'efendi' });
+  const navigate = useNavigate();
+  const available = useEfendiAvailable();
+  const [question, setQuestion] = useState('');
+  if (!available) return null;
+
   return (
     <section className={cx('wrap', styles.section)} aria-labelledby="efendi-teaser-title">
       <div className={styles.teaser}>
@@ -264,7 +272,34 @@ export function EfendiTeaser() {
             {t('title')}
           </h2>
           <p className={styles.teaserText}>{t('text')}</p>
-          <ButtonLink to={paths.askEfendi} variant="ink">
+          <form
+            className={styles.teaserAsk}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (question.trim() !== '') void useEfendiStore.getState().send(question);
+              void navigate(paths.askEfendi);
+            }}
+          >
+            <label htmlFor="teaser-ask" className="sr-only">
+              {t('askLabel')}
+            </label>
+            <input
+              id="teaser-ask"
+              className={styles.teaserInput}
+              type="text"
+              maxLength={MAX_MESSAGE_LENGTH}
+              placeholder={t('placeholder')}
+              enterKeyHint="send"
+              value={question}
+              onChange={(event) => {
+                setQuestion(event.target.value);
+              }}
+            />
+            <button type="submit" className={styles.teaserSend} aria-label={t('askLabel')}>
+              <Icon name="send" size={18} />
+            </button>
+          </form>
+          <ButtonLink to={paths.askEfendi} variant="ghost" size="sm">
             {t('cta')}
           </ButtonLink>
         </div>
@@ -275,7 +310,10 @@ export function EfendiTeaser() {
                 <Icon name={feature.icon} size={18} />
               </span>
               <b>
-                {t(`${feature.key}Title`)} <small>{t('soon')}</small>
+                {t(`${feature.key}Title`)}{' '}
+                <small className={feature.live ? styles.live : undefined}>
+                  {feature.live ? t('now') : t('soon')}
+                </small>
               </b>
               <p>{t(`${feature.key}Text`)}</p>
             </li>

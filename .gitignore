@@ -487,3 +487,4 @@ src/BookStore.Api/wwwroot/uploads/
 logs/
 
 sixlabors.lic
+/src/BookStore.Api/appsettings.json

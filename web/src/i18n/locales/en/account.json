@@ -62,9 +62,9 @@
   },
   "chats": {
     "title": "My chats with Efendi",
-    "text": "Your chats with Efendi will be saved here, so you can come back and carry on where you left off.",
-    "soon": "The smart assistant is being set up; we'll notify you when it launches.",
-    "meet": "Meet Efendi"
+    "text": "Your current chat with Efendi is saved to your account; you'll find it on the Ask Efendi page.",
+    "soon": "A list of all your earlier chats is coming here soon.",
+    "meet": "Continue your chat"
   },
   "following": {
     "title": "Editor alerts",

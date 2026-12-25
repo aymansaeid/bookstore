@@ -1,0 +1,132 @@
+/* Cards under a reply: a snapping row that scrolls inside itself, never the page. */
+.row {
+  display: grid;
+  grid-auto-columns: 148px;
+  grid-auto-flow: column;
+  gap: 10px;
+  max-inline-size: 100%;
+  margin-block-start: 4px;
+  padding-block-end: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  scroll-snap-align: start;
+}
+
+.cover {
+  inline-size: 84px;
+  margin-inline: auto;
+  margin-block-end: 6px;
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+/* The whole card opens the book; the add button is lifted above this layer. */
+.link::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  content: '';
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.author {
+  overflow: hidden;
+  color: var(--gray);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rating {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink3);
+  font-size: 12px;
+}
+
+.rating b {
+  color: var(--gold);
+}
+
+.rating span:last-child {
+  color: var(--gray);
+}
+
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin-block-start: auto;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.old {
+  color: var(--gray);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.soldOut {
+  color: var(--red2);
+  font-size: 12px;
+}
+
+.action {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 44px;
+  margin-block-start: 4px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.soldOut + .action {
+  border: 1px solid var(--line2);
+  background: var(--card);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .card:hover {
+    border-color: var(--line2);
+  }
+}

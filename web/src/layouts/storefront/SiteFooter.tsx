@@ -4,6 +4,7 @@ import { legalSlugs } from '@/app/legal';
 import { searchUrl } from '@/app/navigation';
 import { paths } from '@/app/paths';
 import { storeInfo } from '@/app/storeInfo';
+import { useEfendiAvailable } from '@/features/assistant/queries';
 import { useCategories } from '@/features/catalog/queries';
 import { cx } from '@/shared/lib/cx';
 import { formatYear } from '@/shared/lib/format';
@@ -37,11 +38,11 @@ const libraryLinks: FooterLink[] = (
   ] as const
 ).map(({ key, query }) => ({ key, to: searchUrl(query) }));
 
-const smartTools: FooterLink[] = [
-  { key: 'links.ask', to: paths.askEfendi },
+/** `efendi`: shown only while Efendi is on. Photo search isn't built, so it isn't listed. */
+const smartTools: (FooterLink & { efendi?: boolean })[] = [
+  { key: 'links.ask', to: paths.askEfendi, efendi: true },
   { key: 'links.paths', to: paths.readingPaths },
-  { key: 'links.photoSearch', to: `${paths.askEfendi}?mode=photo` },
-  { key: 'links.compareEditions', to: paths.askEfendi },
+  { key: 'links.compareEditions', to: paths.askEfendi, efendi: true },
   { key: 'links.smartLibrary', to: paths.account.library },
 ];
 
@@ -100,6 +101,7 @@ function CategoryLinks() {
 
 export function SiteFooter() {
   const { t } = useTranslation(undefined, { keyPrefix: 'footer' });
+  const efendi = useEfendiAvailable();
   return (
     <>
       <div className={cx('wrap', styles.pre)}>
@@ -131,7 +133,7 @@ export function SiteFooter() {
               <CategoryLinks />
             </FooterSection>
             <FooterSection title={t('smartTools')}>
-              <LinkList links={smartTools} />
+              <LinkList links={smartTools.filter((link) => efendi || !link.efendi)} />
             </FooterSection>
             <FooterSection title={t('help')}>
               <LinkList links={helpLinks} />

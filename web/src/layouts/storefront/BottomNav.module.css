@@ -16,6 +16,11 @@
   block-size: var(--bottom-nav-h);
 }
 
+/* Efendi off: the four other tabs share the width. */
+.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 /* --gray, not --muted: 11px labels need AA contrast. */
 .link {
   display: flex;

@@ -279,6 +279,58 @@ a.reason:hover {
   font-weight: 600;
 }
 
+/* What Efendi already does: a green «متاح الآن». */
+.features small.live {
+  background: #e3f1e8;
+  color: #2e7d4f;
+}
+
+/* «بائع كتب عالِم»: ask straight from the home page. */
+.teaserAsk {
+  display: flex;
+  gap: 6px;
+  inline-size: min(100%, 560px);
+  padding: 6px;
+  border: 1px solid var(--line2);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--sh1);
+}
+
+.teaserAsk:focus-within {
+  border-color: var(--ink);
+}
+
+.teaserInput {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: 10px;
+  border: 0;
+  background: transparent;
+  /* 16px: iOS doesn't zoom (spec §8.4). */
+  font-size: 16px;
+}
+
+.teaserInput:focus {
+  outline: none;
+}
+
+.teaserSend {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 12px;
+  background: var(--red);
+  color: #fff;
+}
+
+.teaserSend svg {
+  transform: scaleX(-1);
+}
+
 .features p {
   color: var(--gray);
   font-size: 13.5px;

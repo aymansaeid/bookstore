@@ -42,6 +42,7 @@
     "ask1": "Yeni başlayanlara uygun mu?",
     "ask2": "Baskılar arasındaki fark nedir?",
     "ask3": "Bundan önce ne okumalıyım?",
+    "askPlaceholder": "Ya da bu kitapla ilgili sorunuzu yazın…",
     "freeShipping": "Türkiye içi {{amount}} üzeri ücretsiz kargo",
     "shipping": "Türkiye içine ve tüm dünyaya gönderim",
     "original": "{{publisher}} orijinal baskısı",

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { paths } from '@/app/paths';
 import type { KpiCard, Kpis } from '@/features/admin/api';
+import { EfendiUsageCard } from '@/features/admin/components/EfendiUsageCard';
 import { RevenueChart } from '@/features/admin/components/RevenueChart';
 import { Sparkline } from '@/features/admin/components/Sparkline';
 import { useDashboard, useKpis } from '@/features/admin/queries';
@@ -160,7 +161,7 @@ export default function AdminDashboardPage() {
       ) : !data ? (
         <div className={styles.skeleton} aria-busy="true" aria-label="جارٍ تحميل اللوحة" />
       ) : (
-              <div className={cx(styles.body, (dashboard.isFetching || kpis.isFetching) && styles.stale)}>
+        <div className={cx(styles.body, (dashboard.isFetching || kpis.isFetching) && styles.stale)}>
           {kpis.data ? (
             <Kpis kpis={kpis.data} awaitingShipment={data.ordersAwaitingShipment} />
           ) : kpis.isError ? (
@@ -170,6 +171,8 @@ export default function AdminDashboardPage() {
           ) : (
             <div className={styles.kpiSkeleton} aria-busy="true" aria-label="جارٍ تحميل المؤشرات" />
           )}
+
+          <EfendiUsageCard />
 
           <div className={styles.row}>
             <section className={cx(styles.card, styles.revenue)} aria-labelledby="revenue-title">

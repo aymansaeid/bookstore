@@ -185,44 +185,6 @@ a.edition:hover {
   color: var(--green);
 }
 
-.ask {
-  --focus-ring: var(--gold2);
-  padding: 16px;
-  border-radius: 18px;
-  background: var(--ink);
-  color: #fff;
-}
-
-.askTitle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-block-end: 10px;
-  font-weight: 600;
-}
-
-.askList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.askChip {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  padding-inline: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--on-ink);
-  font-size: 13px;
-}
-
-.askChip:hover {
-  border-color: var(--gold2);
-}
-
 .trust {
   display: grid;
   gap: 10px;

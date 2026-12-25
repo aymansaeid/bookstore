@@ -328,3 +328,9 @@
     font-weight: 700;
   }
 }
+
+/* Efendi off: the hero leads to the library instead of the question box. */
+.browse {
+  justify-self: start;
+  margin-block-start: 8px;
+}

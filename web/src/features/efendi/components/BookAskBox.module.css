@@ -1,0 +1,241 @@
+/* «اسأل أفندي عن هذا الكتاب…»: the dark box on the book page (spec 5.3). */
+.box {
+  --focus-ring: var(--gold2);
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--on-ink);
+  font-size: 13px;
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--gold2);
+}
+
+.chip:disabled {
+  opacity: 0.6;
+}
+
+.form {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.form:focus-within {
+  border-color: var(--gold2);
+}
+
+.input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: 10px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  /* 16px: iOS doesn't zoom (spec §8.4). */
+  font-size: 16px;
+}
+
+.input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.input:focus {
+  outline: none;
+}
+
+.send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 12px;
+  background: var(--red);
+  color: #fff;
+}
+
+.send svg {
+  transform: scaleX(-1);
+}
+
+.send:disabled {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The reply: bottom sheet on phones, side panel from 768px, the page stays behind it. */
+.panel {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  block-size: 88dvh;
+  max-block-size: 88dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-start-start-radius: 24px;
+  border-start-end-radius: 24px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--sh2);
+}
+
+.panel[open] {
+  display: flex;
+  flex-direction: column;
+  animation: rise 0.25s ease-out;
+}
+
+.panel::backdrop {
+  background: rgba(20, 18, 16, 0.45);
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel[open] {
+    animation: none;
+  }
+}
+
+.head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 10px 12px 16px;
+  border-block-end: 1px solid var(--line);
+  background: var(--card);
+  border-start-start-radius: 24px;
+  border-start-end-radius: 24px;
+}
+
+.handle {
+  position: absolute;
+  inset-block-start: 7px;
+  inset-inline: 0;
+  inline-size: 40px;
+  block-size: 4px;
+  margin-inline: auto;
+  border-radius: 2px;
+  background: var(--line2);
+}
+
+.headText {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.name {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.full {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 28px;
+  color: var(--red2);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 12px;
+  color: var(--gray);
+}
+
+.close:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+@media (min-width: 768px) {
+  .panel {
+    inline-size: min(460px, 100vw);
+    block-size: 100dvh;
+    max-block-size: 100dvh;
+    margin-block: 0;
+    margin-inline: auto 0;
+    border-radius: 0;
+    border-inline-start: 1px solid var(--line);
+  }
+
+  .panel[open] {
+    animation: slide 0.25s ease-out;
+  }
+
+  .head {
+    padding-block-start: 14px;
+    border-radius: 0;
+  }
+
+  .handle {
+    display: none;
+  }
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}
+
+[dir='ltr'] .panel[open] {
+  animation-name: slide-ltr;
+}
+
+@keyframes slide-ltr {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  [dir='ltr'] .panel[open] {
+    animation-name: rise;
+  }
+}
