@@ -246,6 +246,8 @@ public static class DependencyInjection
     .Validate(o => o.MaxOutputTokens is >= 256 and <= 8000, "Assistant:MaxOutputTokens must be between 256 and 8000.")
     .Validate(o => o.MaxToolRounds is >= 1 and <= 8, "Assistant:MaxToolRounds must be between 1 and 8.")
     .Validate(o => o.HistoryTurns is >= 0 and <= 20, "Assistant:HistoryTurns must be between 0 and 20.")
+    .Validate(o => o.IpHashSalt.Length >= 16 && o.IpHashSalt != "change-me",
+        "Assistant:IpHashSalt must be a random text of at least 16 characters.")
     .Validate(o => o.Provider != AiProviderKind.Claude || !string.IsNullOrWhiteSpace(o.Claude.ApiKey),
         "Assistant:Claude:ApiKey is required. Set it with: dotnet user-secrets set \"Assistant:Claude:ApiKey\" \"sk-ant-...\"")
     .ValidateOnStart();

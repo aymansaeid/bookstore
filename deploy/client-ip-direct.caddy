@@ -1,0 +1,3 @@
+# Visitors connect straight to this server (testing on its IP, before the domain).
+# Overwrite the header, so nobody can pretend to have another IP.
+header_up CF-Connecting-IP {remote_host}
