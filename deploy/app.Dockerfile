@@ -25,6 +25,8 @@ RUN dotnet restore src/BookStore.Api/BookStore.Api.csproj -r linux-x64
 # ImageSharp checks its licence while building. The file is passed as a build
 # secret, so it never ends up inside an image layer.
 ARG CONFIGURATION=Release
+# The licence check only searches the project folder, so point it at the secret.
+ENV SixLaborsLicenseFile=/src/sixlabors.lic
 RUN --mount=type=secret,id=sixlabors,target=/src/sixlabors.lic,required=false \
     dotnet publish src/BookStore.Api/BookStore.Api.csproj -c ${CONFIGURATION} -r linux-x64 --self-contained false \
         --no-restore -o /out \
