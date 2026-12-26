@@ -1,5 +1,6 @@
 ﻿using BookStore.Application.Abstractions.Repositories;
 using BookStore.Domain.Books;
+using BookStore.Domain.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookStore.Infrastructure.Persistence.Repositories;
@@ -40,6 +41,34 @@ public sealed class BookRepository(BookStoreDbContext dbContext) : IBookReposito
     }
 
     public void Add(Book book) => dbContext.Books.Add(book);
+
+    public async Task<Book?> FindByIsbnAsync(string normalizedIsbn, CancellationToken ct = default)
+    {
+        var id = await dbContext.Books
+            .Where(b => b.Isbn.Replace("-", "").Replace(" ", "") == normalizedIsbn)
+            .Select(b => b.Id)
+            .FirstOrDefaultAsync(ct);
+
+        return id == 0 ? null : await GetByIdAsync(id, ct);
+    }
+
+    public async Task<Book?> FindWithoutIsbnAsync(string title, string author, CancellationToken ct = default)
+    {
+        var searchTitle = SearchNormalizer.Normalize(title);
+        if (searchTitle.Length == 0)
+            return null;
+
+        var candidates = await dbContext.Books
+            .Where(b => (b.Isbn == null || b.Isbn == "") && b.SearchTitle.StartsWith(searchTitle))
+            .Select(b => new { b.Id, b.Title, b.Author })
+            .ToListAsync(ct);
+
+        var match = candidates.FirstOrDefault(c =>
+            SearchNormalizer.Normalize(c.Title) == searchTitle
+            && SearchNormalizer.Normalize(c.Author) == SearchNormalizer.Normalize(author));
+
+        return match is null ? null : await GetByIdAsync(match.Id, ct);
+    }
 
     public Task<bool> IsbnExistsAsync(string isbn, int? excludeBookId, CancellationToken ct = default) =>
         dbContext.Books.AnyAsync(b => b.Isbn == isbn && (excludeBookId == null || b.Id != excludeBookId), ct);

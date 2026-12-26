@@ -1,0 +1,257 @@
+.steps {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+.stepTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.stepNumber {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-family: var(--font-kufi);
+  font-size: 15px;
+}
+
+.muted code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--paper2);
+  color: var(--ink);
+  font-size: 13px;
+  unicode-bidi: isolate;
+}
+
+/* The real input stays in the page for assistive tech; the button opens it. */
+.fileInput {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.pickRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  min-inline-size: 0;
+}
+
+.fileName {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--gray);
+  font-size: 13.5px;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.summaryItem {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.summaryItem dt {
+  color: var(--gray);
+  font-size: 12.5px;
+}
+
+.summaryItem dd {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.tone_green dd {
+  color: var(--green);
+}
+
+.tone_blue dd {
+  color: var(--blue);
+}
+
+.tone_red {
+  border-color: var(--red);
+}
+
+.tone_red dd {
+  color: var(--red);
+}
+
+.notice {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+ul.notice {
+  padding-inline-start: 30px;
+  list-style: disc;
+}
+
+.noticeRed {
+  background: var(--redl);
+  color: var(--red2);
+}
+
+.noticeGold {
+  background: var(--goldl);
+}
+
+.noticeGreen {
+  background: var(--paper2);
+}
+
+.noticeHint {
+  color: var(--gray);
+  font-size: 13px;
+}
+
+.importBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.progress {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 6px;
+}
+
+.progressTrack {
+  block-size: 10px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--paper2);
+}
+
+.progressBar {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--gold);
+  transition: inline-size 0.3s ease;
+}
+
+.progressText {
+  color: var(--gray);
+  font-size: 13px;
+}
+
+.isbn {
+  white-space: nowrap;
+}
+
+.rowTitle {
+  font-weight: 700;
+}
+
+.details {
+  min-inline-size: 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.errors,
+.warnings {
+  display: grid;
+  gap: 2px;
+  padding-inline-start: 18px;
+  list-style: disc;
+}
+
+.errors {
+  color: var(--red);
+}
+
+.warnings {
+  color: var(--ink2);
+}
+
+.warnings li::marker {
+  color: var(--gold);
+}
+
+.coverList {
+  display: grid;
+  max-block-size: 420px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.coverItem {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-block-end: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.coverItem:last-child {
+  border-block-end: 0;
+}
+
+.coverName {
+  overflow-wrap: anywhere;
+  text-align: end;
+  font-weight: 600;
+}
+
+.coverState {
+  color: var(--gray);
+}
+
+.cover_done .coverState {
+  color: var(--green);
+}
+
+.cover_failed {
+  background: var(--redl);
+}
+
+.cover_failed .coverState {
+  color: var(--red2);
+}
+
+/* On the phone the details column reads as a block under its label. */
+@media (max-width: 767px) {
+  .details {
+    display: grid !important;
+    text-align: start !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .coverItem {
+    grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+    gap: 16px;
+    align-items: center;
+  }
+}

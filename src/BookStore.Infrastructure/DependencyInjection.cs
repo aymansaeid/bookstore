@@ -11,7 +11,9 @@ using BookStore.Application.Assistant;
 using BookStore.Application.Payments;
 using BookStore.Infrastructure.Assistant;
 using BookStore.Infrastructure.Auth;
+using BookStore.Application.Books.Import;
 using BookStore.Infrastructure.Caching;
+using BookStore.Infrastructure.Import;
 using BookStore.Infrastructure.Emails;
 using BookStore.Infrastructure.Health;
 using BookStore.Infrastructure.Inventory;
@@ -217,6 +219,7 @@ public static class DependencyInjection
         services.AddScoped<CatalogSearch>();
         services.AddScoped<ICatalogSearch, CachedCatalogSearch>();
         services.AddScoped<ISitemapQueries, SitemapQueries>();
+        services.AddSingleton<IBookSpreadsheet, ClosedXmlBookSpreadsheet>();
 
         services.AddSingleton<IImageProcessor, ImageSharpProcessor>();
 

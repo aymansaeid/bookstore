@@ -21,6 +21,12 @@ public interface IBookRepository
 
     void Add(Book book);
     Task<IReadOnlyList<Book>> ListAsync(bool includeInactive, CancellationToken ct = default);
+    /// `normalizedIsbn`: digits and X only. Stored ISBNs may contain hyphens.
+    Task<Book?> FindByIsbnAsync(string normalizedIsbn, CancellationToken ct = default);
+
+    /// A book with no ISBN and this title and author (ignoring diacritics and hamza forms).
+    Task<Book?> FindWithoutIsbnAsync(string title, string author, CancellationToken ct = default);
+
     Task<bool> IsbnExistsAsync(string isbn, int? excludeBookId, CancellationToken ct = default);
 
     /// Returns sold-but-never-shipped units to stock (cancelling a paid order).

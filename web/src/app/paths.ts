@@ -74,6 +74,7 @@ export const paths = {
     return: (id: number) => `/admin/returns/${seg(id)}`,
     books: '/admin/books',
     newBook: '/admin/books/new',
+    importBooks: '/admin/books/import',
     book: (id: number) => `/admin/books/${seg(id)}`,
     inventory: '/admin/inventory', // [backend]
     categories: '/admin/categories',
