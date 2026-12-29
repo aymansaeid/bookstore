@@ -70,6 +70,10 @@ export interface CoverResult {
   bookId: number;
   title: string;
   isCover: boolean;
+  /** The photo type, for a step-4 photo; null for a cover. */
+  label: string | null;
+  /** An earlier photo of the same type was swapped for this one. */
+  replaced: boolean;
 }
 
 /** The server takes at most 50 rows per request; 25 keeps each one short. */
@@ -96,10 +100,15 @@ export const applyImport = (rows: BookImportRow[]) =>
     body: { rows },
   });
 
-export function uploadCover(file: Blob, fileName: string): Promise<CoverResult> {
+/** Without `label`: a cover. With one ("كعب الكتاب"): a gallery photo of that type. */
+export function uploadCover(file: Blob, fileName: string, label?: string): Promise<CoverResult> {
   const formData = new FormData();
   formData.append('file', file, fileName);
-  return adminRequest<CoverResult>('/api/admin/books/covers', { method: 'POST', formData });
+  return adminRequest<CoverResult>('/api/admin/books/covers', {
+    method: 'POST',
+    formData,
+    ...(label ? { query: { label } } : {}),
+  });
 }
 
 /**
@@ -119,6 +128,7 @@ export function importErrorMessage(error: unknown): string {
 // on a phone connection, and no "too large" errors.
 
 const MAX_EDGE = 2400;
+const MIN_SHORT_EDGE = 400;
 const MAX_BYTES = 4.5 * 1024 * 1024;
 const ACCEPTED = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -166,7 +176,11 @@ export async function prepareCover(file: File): Promise<Blob> {
     throw new UnreadablePhotoError(file.name);
   }
 
-  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  // A spine photo is long and narrow: shrinking its long edge to 2400px could
+  // leave it under the server's 200px minimum width, so keep the short edge ≥ 400px.
+  const longEdge = Math.max(bitmap.width, bitmap.height);
+  const shortEdge = Math.min(bitmap.width, bitmap.height);
+  const scale = Math.min(1, Math.max(MAX_EDGE / longEdge, MIN_SHORT_EDGE / shortEdge));
   if (scale === 1 && ACCEPTED.has(file.type) && file.size <= MAX_BYTES) {
     bitmap.close();
     return file;

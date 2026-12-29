@@ -67,14 +67,30 @@ export function BookGallery({ book }: { book: PublicBook }) {
           </button>
         </div>
 
-        <BookCover
-          className={styles.cover}
-          title={book.title}
-          src={current?.url ?? book.coverImageUrl}
-          srcSet={current?.srcSet ?? book.coverImageSrcSet}
-          sizes="(max-width: 768px) 70vw, 340px"
-          priority
-        />
+        {current && !current.isCover ? (
+          // A spine, the back or a page: shown whole, not cut to a cover's shape.
+          <div className={styles.photoFrame}>
+            <img
+              className={styles.photo}
+              src={current.url}
+              srcSet={current.srcSet || undefined}
+              sizes="(max-width: 768px) 70vw, 340px"
+              width={current.width ?? undefined}
+              height={current.height ?? undefined}
+              alt={current.altText ?? ''}
+              decoding="async"
+            />
+          </div>
+        ) : (
+          <BookCover
+            className={styles.cover}
+            title={book.title}
+            src={current?.url ?? book.coverImageUrl}
+            srcSet={current?.srcSet ?? book.coverImageSrcSet}
+            sizes="(max-width: 768px) 70vw, 340px"
+            priority
+          />
+        )}
       </div>
 
       {images.length > 1 && (
@@ -91,6 +107,7 @@ export function BookGallery({ book }: { book: PublicBook }) {
                 }}
               >
                 <img
+                  className={image.isCover ? undefined : styles.thumbPhoto}
                   src={image.variants[0]?.url ?? image.url}
                   alt=""
                   width={64}

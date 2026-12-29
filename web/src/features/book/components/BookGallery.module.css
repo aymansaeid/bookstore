@@ -37,6 +37,25 @@
   max-inline-size: 340px;
 }
 
+/* Same box as the cover, so switching photos doesn't move the page. */
+.photoFrame {
+  position: relative;
+  z-index: 1;
+  inline-size: 100%;
+  max-inline-size: 340px;
+  aspect-ratio: 2 / 2.95;
+}
+
+/* Fills the box but keeps its own shape: a tall spine or a wide card shows whole. */
+.photo {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.28));
+}
+
 .badges {
   position: absolute;
   inset-block-start: 16px;
@@ -117,6 +136,12 @@
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
+}
+
+.thumb img.thumbPhoto {
+  padding: 4px;
+  background: var(--paper2);
+  object-fit: contain;
 }
 
 .thumbActive {

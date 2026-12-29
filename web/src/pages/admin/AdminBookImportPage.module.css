@@ -43,6 +43,16 @@
   clip-path: inset(50%);
 }
 
+.typeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.typeField {
+  max-inline-size: 420px;
+}
+
 .pickRow {
   display: flex;
   flex-wrap: wrap;

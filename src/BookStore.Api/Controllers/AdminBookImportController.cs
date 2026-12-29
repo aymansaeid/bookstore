@@ -5,6 +5,7 @@ using BookStore.Application.Books.Import;
 using BookStore.Application.Abstractions.Repositories;
 using BookStore.Application.Abstractions.Storage;
 using BookStore.Application.Common;
+using BookStore.Domain.Books;
 using BookStore.Domain.Users;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -14,7 +15,9 @@ namespace BookStore.Api.Controllers;
 
 public sealed record ApplyBookImportRequest(IReadOnlyList<BookImportRow> Rows);
 
-public sealed record CoverUploadResultDto(string Isbn, int BookId, string Title, bool IsCover);
+/// `Label`: the photo type for an extra photo (null for a cover). `Replaced`:
+/// an earlier photo of the same type was swapped for this one.
+public sealed record CoverUploadResultDto(string Isbn, int BookId, string Title, bool IsCover, string? Label = null, bool Replaced = false);
 
 /// Adding many books at once: an Excel file for the data, then the cover photos
 /// named by ISBN. The page sends both in small batches, so no request runs long.
@@ -30,6 +33,7 @@ public sealed class AdminBookImportController(
     : ControllerBase
 {
     public const int MaxRowsPerRequest = 50;
+    public const int MaxLabelLength = 40;
     private const long MaxFileBytes = 10 * 1024 * 1024;
     private const string XlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -96,17 +100,27 @@ public sealed class AdminBookImportController(
         return Ok(results);
     }
 
-    /// One cover photo. The file name is the book's ISBN: 9789953520848.jpg is its
-    /// cover (replacing any earlier one), 9789953520848-2.jpg another photo of it.
+    /// One photo, named by the book's ISBN.
+    /// Without `label`: 9789953520848.jpg is the cover (replacing any earlier one),
+    /// 9789953520848-2.jpg another photo of it.
+    /// With `label` ("كعب الكتاب"): always an extra gallery photo of that type, even
+    /// named with the plain ISBN, so a folder of spines never touches the covers.
+    /// Sending the same type again replaces that photo instead of adding a copy.
     [HttpPost("covers")]
     [RequestSizeLimit(ImageValidation.MaxSizeBytes + 64 * 1024)]
     [ProducesResponseType(typeof(CoverUploadResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UploadCover(IFormFile file, CancellationToken ct)
+    public async Task<IActionResult> UploadCover(IFormFile file, [FromQuery] string? label, CancellationToken ct)
     {
         if (file is null || file.Length == 0 || file.Length > ImageValidation.MaxSizeBytes)
             return BookErrors.InvalidImage.ToProblem();
+
+        label = label?.Trim();
+        if (label is { Length: 0 })
+            label = null;
+        if (label is { Length: > MaxLabelLength } || label?.Any(char.IsControl) == true)
+            return Problem(ImportErrors.BadLabel);
 
         if (CoverFileName.Parse(file.FileName) is not var (isbn, isCover))
             return Problem(ImportErrors.NoIsbnInName(file.FileName));
@@ -115,17 +129,25 @@ public sealed class AdminBookImportController(
         if (book is null)
             return Problem(ImportErrors.UnknownIsbn(isbn));
 
-        // Only a cover this import put there (alt text = the title) is replaced.
-        // A cover chosen in the editor, or an extra photo that became the cover
-        // because it arrived first, stays in the gallery.
-        var oldCoverId = book.Images.FirstOrDefault(i => i.IsCover && i.AltText == book.Title)?.Id;
-        var altText = isCover ? book.Title : $"{book.Title} — صورة إضافية";
-
         await using var stream = file.OpenReadStream();
         var header = new byte[12];
         if (await stream.ReadAsync(header, ct) < 12 || !ImageValidation.HasValidImageSignature(header, out var contentType))
             return BookErrors.InvalidImage.ToProblem();
         stream.Position = 0;
+
+        return label is null
+            ? await UploadCoverAsync(book, isbn, isCover, stream, contentType, ct)
+            : await UploadExtraAsync(book, isbn, label, CoverFileName.PhotoNumber(file.FileName), stream, contentType, ct);
+    }
+
+    private async Task<IActionResult> UploadCoverAsync(
+        Book book, string isbn, bool isCover, Stream stream, string contentType, CancellationToken ct)
+    {
+        // Only a cover this import put there (alt text = the title) is replaced.
+        // A cover chosen in the editor, or an extra photo that became the cover
+        // because it arrived first, stays in the gallery.
+        var oldCoverId = book.Images.FirstOrDefault(i => i.IsCover && i.AltText == book.Title)?.Id;
+        var altText = isCover ? book.Title : $"{book.Title} — صورة إضافية";
 
         var uploaded = await sender.Send(new UploadBookImageCommand(book.Id, stream, contentType, altText), ct);
         if (uploaded.IsFailure)
@@ -142,14 +164,49 @@ public sealed class AdminBookImportController(
         }
 
         if (isCover && oldCoverId is { } previous)
-        {
-            var removed = await sender.Send(new DeleteBookImageCommand(book.Id, previous), ct);
-            if (removed.IsFailure)
-                logger.LogWarning("Old cover {ImageId} of book {BookId} was not removed: {Error}",
-                    previous, book.Id, removed.Error.Code);
-        }
+            await RemoveAsync(book.Id, previous, ct);
 
         return Ok(new CoverUploadResultDto(isbn, book.Id, book.Title, isCover));
+    }
+
+    private async Task<IActionResult> UploadExtraAsync(
+        Book book, string isbn, string label, int? number, Stream stream, string contentType, CancellationToken ct)
+    {
+        // The alt text names the photo ("زاد المعاد — كعب الكتاب"): read aloud by
+        // screen readers, and how a later upload of the same type finds this one.
+        var altText = number is > 1 ? $"{book.Title} — {label} {number}" : $"{book.Title} — {label}";
+        var previous = book.Images.FirstOrDefault(i => i.AltText == altText);
+        var previousId = previous?.Id;
+        var previousWasCover = previous?.IsCover == true;
+
+        // A full gallery has no room for the new photo before the old one goes.
+        if (previousId is { } full && book.Images.Count >= Book.MaxImages)
+        {
+            await RemoveAsync(book.Id, full, ct);
+            previousId = null;
+        }
+
+        var uploaded = await sender.Send(new UploadBookImageCommand(book.Id, stream, contentType, altText), ct);
+        if (uploaded.IsFailure)
+            return uploaded.ToActionResult();
+
+        if (previousId is { } old)
+        {
+            // It was the cover only because it arrived before any cover did: keep
+            // the book's picture in place until a real cover comes.
+            if (previousWasCover)
+                await sender.Send(new SetBookCoverImageCommand(book.Id, uploaded.Value.Id), ct);
+            await RemoveAsync(book.Id, old, ct);
+        }
+
+        return Ok(new CoverUploadResultDto(isbn, book.Id, book.Title, false, label, previous is not null));
+    }
+
+    private async Task RemoveAsync(int bookId, int imageId, CancellationToken ct)
+    {
+        var removed = await sender.Send(new DeleteBookImageCommand(bookId, imageId), ct);
+        if (removed.IsFailure)
+            logger.LogWarning("Image {ImageId} of book {BookId} was not removed: {Error}", imageId, bookId, removed.Error.Code);
     }
 
     private static BookImportRowResultDto Failed(BookImportRow row, string message) =>
@@ -186,6 +243,14 @@ public static class CoverFileName
 
         return isbn.Length is 10 or 13 ? (isbn, isCover) : null;
     }
+
+    /// The photo's number when the name has one: "…-2.jpg" and "… (2).jpg" → 2.
+    public static int? PhotoNumber(string fileName)
+    {
+        var name = BookImportColumns.ToAsciiDigits(Path.GetFileNameWithoutExtension(fileName).Trim());
+        var match = System.Text.RegularExpressions.Regex.Match(name, @"(?:-|\(|_|\s)(\d{1,2})\)?$");
+        return match.Success && Parse(fileName) is { IsCover: false } ? int.Parse(match.Groups[1].Value) : null;
+    }
 }
 
 public static class ImportErrors
@@ -195,6 +260,9 @@ public static class ImportErrors
         "يجب أن يكون الملف بصيغة ‎.xlsx. إذا كان ‎.xls أو ‎.csv فافتحه في Excel واحفظه بصيغة ‎.xlsx.");
     public static readonly Error TooManyRows = Error.Validation("Import.TooManyRows",
         $"أرسل من 1 إلى {AdminBookImportController.MaxRowsPerRequest} كتاباً في كل مرة.");
+
+    public static readonly Error BadLabel = Error.Validation("Import.BadLabel",
+        $"نوع الصورة يجب أن يكون نصاً قصيراً، حتى {AdminBookImportController.MaxLabelLength} حرفاً.");
 
     public static Error NoIsbnInName(string fileName) => Error.Validation("Import.NoIsbnInFileName",
         $"اسم الصورة «{fileName}» يجب أن يكون رقم ISBN الكتاب، مثلاً 9789953520848.jpg.");
