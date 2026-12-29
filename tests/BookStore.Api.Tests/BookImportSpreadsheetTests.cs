@@ -94,4 +94,13 @@ public class BookImportSpreadsheetTests
     [InlineData("12345.jpg")]
     public void Names_without_an_isbn_are_refused(string name) =>
         CoverFileName.Parse(name).Should().BeNull();
+
+    [Theory]
+    [InlineData("9789953520848.jpg", null)]
+    [InlineData("978-9953-52084-8.jpg", null)]
+    [InlineData("9789953520848-2.jpg", 2)]
+    [InlineData("9789953520848 (3).jpeg", 3)]
+    [InlineData("9789953520848_back.png", null)]
+    public void Photo_numbers_come_from_the_name(string name, int? number) =>
+        CoverFileName.PhotoNumber(name).Should().Be(number);
 }

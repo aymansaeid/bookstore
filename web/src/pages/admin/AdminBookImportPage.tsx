@@ -20,6 +20,7 @@ import {
   type ImportPreviewRow,
   type ImportRowResult,
   type ImportStatus,
+  type CoverResult,
 } from '@/features/admin/books/import';
 import { adminBookKeys } from '@/features/admin/books/queries';
 import { saveFile } from '@/features/admin/system/api';
@@ -27,6 +28,7 @@ import type { Tone } from '@/shared/api/enums';
 import { cx } from '@/shared/lib/cx';
 import { formatCount } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button/Button';
+import { TextField } from '@/shared/ui/form/Field';
 import { StatusBadge } from '@/shared/ui/StatusBadge/StatusBadge';
 import { toast } from '@/shared/ui/toast/toastStore';
 
@@ -64,13 +66,14 @@ export default function AdminBookImportPage() {
     <>
       <AdminPageHeader
         title="استيراد الكتب"
-        meta={<span>من ملف Excel، مع صور الأغلفة</span>}
+        meta={<span>من ملف Excel، مع الأغلفة والصور الأخرى</span>}
         back={{ to: paths.admin.books, label: 'الكتب والطبعات' }}
       />
       <div className={local.steps}>
         <TemplateStep />
         <SheetStep onImported={refreshBooks} />
         <CoversStep onUploaded={refreshBooks} />
+        <ExtraPhotosStep onUploaded={refreshBooks} />
       </div>
     </>
   );
@@ -490,7 +493,11 @@ interface CoverItem {
 /** Two photos at a time: quicker than one, and the server resizes each in turn anyway. */
 const PARALLEL_UPLOADS = 2;
 
-function CoversStep({ onUploaded }: { onUploaded: () => void }) {
+/**
+ * Sends photos named by ISBN. Without a label they are covers (step 3); with
+ * one ("كعب الكتاب") they are gallery photos of that type (step 4).
+ */
+function usePhotoUploads(onUploaded: () => void) {
   const [items, setItems] = useState<CoverItem[]>([]);
   const [running, setRunning] = useState(false);
   useLeaveWarning(running);
@@ -499,7 +506,7 @@ function CoversStep({ onUploaded }: { onUploaded: () => void }) {
     setItems((list) => list.map((item) => (item.key === key ? { ...item, ...change } : item)));
   };
 
-  const upload = async (files: File[]) => {
+  const upload = async (files: File[], label?: string) => {
     const batch = files.map((file, index) => ({
       file,
       item: {
@@ -537,11 +544,8 @@ function CoversStep({ onUploaded }: { onUploaded: () => void }) {
       update(item.key, { state: 'sending' });
       try {
         const prepared = await prepareCover(file);
-        const result = await uploadCover(prepared, uploadName(file, prepared));
-        update(item.key, {
-          state: 'done',
-          message: result.isCover ? `غلاف «${result.title}»` : `صورة إضافية لـ «${result.title}»`,
-        });
+        const result = await uploadCover(prepared, uploadName(file, prepared), label);
+        update(item.key, { state: 'done', message: resultMessage(result) });
       } catch (error) {
         update(item.key, {
           state: 'failed',
@@ -564,63 +568,148 @@ function CoversStep({ onUploaded }: { onUploaded: () => void }) {
     onUploaded();
   };
 
+  return { items, running, upload };
+}
+
+function resultMessage(result: CoverResult): string {
+  if (result.label)
+    return result.replaced
+      ? `${result.label} لـ «${result.title}» (بدل الصورة السابقة)`
+      : `${result.label} لـ «${result.title}»`;
+  return result.isCover ? `غلاف «${result.title}»` : `صورة إضافية لـ «${result.title}»`;
+}
+
+function PhotoResults({ items, running }: { items: CoverItem[]; running: boolean }) {
+  if (items.length === 0) return null;
+
   const done = items.filter((item) => item.state === 'done').length;
   const failed = items.filter((item) => item.state === 'failed');
   const finished = done + failed.length;
+
+  return (
+    <>
+      {running ? (
+        <Progress done={finished} total={items.length} label="رفع الصور" />
+      ) : (
+        <div className={cx(local.notice, failed.length > 0 ? local.noticeGold : local.noticeGreen)}>
+          <strong>
+            رُفعت {formatCount(done)} صورة
+            {failed.length > 0 && `، ولم تُرفع ${formatCount(failed.length)}`}.
+          </strong>
+          {failed.length > 0 && (
+            <span className={local.noticeHint}>
+              صحّح أسماء الصور المرفوضة وارفعها وحدها من جديد.
+            </span>
+          )}
+        </div>
+      )}
+      <ul className={local.coverList}>
+        {[...failed, ...items.filter((item) => item.state !== 'failed')].map((item) => (
+          <li key={item.key} className={cx(local.coverItem, local[`cover_${item.state}`])}>
+            <span className={local.coverName} dir="ltr">
+              {item.name}
+            </span>
+            <span className={local.coverState}>
+              {item.state === 'waiting' && 'بالانتظار'}
+              {item.state === 'sending' && 'جارٍ الرفع…'}
+              {(item.state === 'done' || item.state === 'failed') && item.message}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif';
+
+function CoversStep({ onUploaded }: { onUploaded: () => void }) {
+  const { items, running, upload } = usePhotoUploads(onUploaded);
 
   return (
     <section className={styles.card}>
       <StepTitle number="٣">ارفع صور الأغلفة دفعة واحدة</StepTitle>
       <p className={styles.muted}>
         سمِّ كل صورة برقم ISBN الكتاب: <code dir="ltr">9789953520848.jpg</code> تصبح غلافه (وتحلّ
-        محلّ الغلاف السابق إن وُجد)، و<code dir="ltr">9789953520848-2.jpg</code> صورة إضافية له.
-        اختر الصور كلها مرة واحدة؛ الصور الكبيرة تُصغَّر هنا قبل الرفع. استورد بيانات الكتب أولاً.
+        محلّ الغلاف السابق إن وُجد). اختر الصور كلها مرة واحدة؛ الصور الكبيرة تُصغَّر هنا قبل الرفع.
+        استورد بيانات الكتب أولاً.
       </p>
       <div className={local.pickRow}>
         <FilePicker
-          label="اختيار الصور"
-          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+          label="اختيار صور الأغلفة"
+          accept={PHOTO_ACCEPT}
           multiple
           disabled={running}
           onFiles={(files) => void upload(files)}
         />
       </div>
+      <PhotoResults items={items} running={running} />
+    </section>
+  );
+}
 
-      {items.length > 0 && (
-        <>
-          {running ? (
-            <Progress done={finished} total={items.length} label="رفع الصور" />
-          ) : (
-            <div
-              className={cx(local.notice, failed.length > 0 ? local.noticeGold : local.noticeGreen)}
-            >
-              <strong>
-                رُفعت {formatCount(done)} صورة
-                {failed.length > 0 && `، ولم تُرفع ${formatCount(failed.length)}`}.
-              </strong>
-              {failed.length > 0 && (
-                <span className={local.noticeHint}>
-                  صحّح أسماء الصور المرفوضة وارفعها وحدها من جديد.
-                </span>
-              )}
-            </div>
-          )}
-          <ul className={local.coverList}>
-            {[...failed, ...items.filter((item) => item.state !== 'failed')].map((item) => (
-              <li key={item.key} className={cx(local.coverItem, local[`cover_${item.state}`])}>
-                <span className={local.coverName} dir="ltr">
-                  {item.name}
-                </span>
-                <span className={local.coverState}>
-                  {item.state === 'waiting' && 'بالانتظار'}
-                  {item.state === 'sending' && 'جارٍ الرفع…'}
-                  {(item.state === 'done' || item.state === 'failed') && item.message}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+/** Ready-made types for step 4; any other short text works too. */
+const PHOTO_TYPES = [
+  'كعب الكتاب',
+  'الغلاف الخلفي',
+  'صفحة العنوان',
+  'عيّنة من الداخل',
+  'بطاقة المشاركة',
+];
+const MAX_LABEL = 40;
+
+function ExtraPhotosStep({ onUploaded }: { onUploaded: () => void }) {
+  const { items, running, upload } = usePhotoUploads(onUploaded);
+  const [label, setLabel] = useState(PHOTO_TYPES[0] ?? '');
+  const trimmed = label.trim();
+
+  return (
+    <section className={styles.card}>
+      <StepTitle number="٤">ارفع صوراً أخرى للكتب</StepTitle>
+      <p className={styles.muted}>
+        صور الكعب، الغلاف الخلفي، صفحات من الداخل… تظهر في معرض صفحة الكتاب ولا تغيّر الغلاف، حتى لو
+        كان اسمها رقم ISBN فقط. اختر نوع الصور، ثم اختر صور مجلد واحد. إذا رفعت النوع نفسه مرة أخرى
+        تُستبدل الصورة القديمة ولا تتكرر. الحد ٨ صور لكل كتاب مع الغلاف.
+      </p>
+
+      <div className={local.typeRow} role="group" aria-label="نوع الصور">
+        {PHOTO_TYPES.map((type) => (
+          <button
+            key={type}
+            type="button"
+            className={cx(styles.filter, trimmed === type && styles.filterOn)}
+            aria-pressed={trimmed === type}
+            disabled={running}
+            onClick={() => {
+              setLabel(type);
+            }}
+          >
+            {type}
+          </button>
+        ))}
+      </div>
+      <TextField
+        className={local.typeField}
+        label="نوع الصور"
+        hint="يُكتب مع اسم الكتاب وصفاً للصورة، مثلاً: «زاد المعاد — كعب الكتاب»."
+        value={label}
+        maxLength={MAX_LABEL}
+        disabled={running}
+        onChange={(event) => {
+          setLabel(event.target.value);
+        }}
+      />
+
+      <div className={local.pickRow}>
+        <FilePicker
+          label={trimmed ? `اختيار صور «${trimmed}»` : 'اكتب نوع الصور أولاً'}
+          accept={PHOTO_ACCEPT}
+          multiple
+          disabled={running || trimmed.length === 0}
+          onFiles={(files) => void upload(files, trimmed)}
+        />
+      </div>
+      <PhotoResults items={items} running={running} />
     </section>
   );
 }
