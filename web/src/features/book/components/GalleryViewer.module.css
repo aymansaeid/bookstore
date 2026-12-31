@@ -60,20 +60,77 @@
 
 .stage {
   position: relative;
-  display: grid;
-  place-items: center;
   min-block-size: 0;
-  padding: 8px 12px;
   /* Pinch-zoom stays available; horizontal swipes are ours. */
   touch-action: pan-y pinch-zoom;
 }
 
+/* A box of a definite size, so the picture can be fitted inside it. */
+.canvas {
+  position: absolute;
+  inset: 12px 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* Fits the screen, but never larger than the file itself: shrinks, never stretches. */
 .image {
+  inline-size: auto;
+  block-size: auto;
+  min-inline-size: 0;
+  min-block-size: 0;
   max-inline-size: 100%;
   max-block-size: 100%;
   object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
   user-select: none;
   -webkit-user-drag: none;
+}
+
+.zoomable {
+  cursor: zoom-in;
+}
+
+/* Full size: the real pixels, moved by the mouse inside the box. */
+.zoomed {
+  display: block;
+}
+
+.zoomed .image {
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  max-inline-size: none;
+  max-block-size: none;
+  border-radius: 0;
+  cursor: zoom-out;
+  will-change: transform;
+}
+
+.hint {
+  position: absolute;
+  inset-block-end: 20px;
+  inset-inline-start: 50%;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12.5px;
+  pointer-events: none;
+  transform: translateX(50%);
+}
+
+[dir='ltr'] .hint {
+  transform: translateX(-50%);
+}
+
+@media (hover: none) {
+  .hint {
+    display: none;
+  }
 }
 
 .arrow {
@@ -149,9 +206,13 @@
   opacity: 1;
 }
 
-/* Phones: swipe instead of arrows over the picture. */
+/* Phones: swipe instead of arrows over the picture, and the picture gets the width. */
 @media (max-width: 767px) {
   .arrow {
     display: none;
+  }
+
+  .canvas {
+    inset: 8px;
   }
 }

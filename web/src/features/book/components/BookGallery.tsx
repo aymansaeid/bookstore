@@ -14,8 +14,10 @@ import { toast } from '@/shared/ui/toast/toastStore';
 import styles from './BookGallery.module.css';
 import { GalleryViewer } from './GalleryViewer';
 
-/** How much the hover zoom magnifies the picture as it is shown on the stage. */
+/** At most this much magnification on hover, and never past the original's real pixels. */
 const ZOOM = 2.5;
+/** Below this the original has too little extra detail: no zoom rather than a blurry one. */
+const MIN_ZOOM = 1.3;
 const PAGE_SIZES = '(max-width: 768px) 92vw, 560px';
 
 async function share(title: string) {
@@ -137,13 +139,20 @@ export function BookGallery({ book }: { book: PublicBook }) {
       left: box.left + (box.width - naturalWidth * fit) / 2,
       top: box.top + (box.height - naturalHeight * fit) / 2,
     };
+    // The original's real width (from the API), so the zoom never stretches it.
+    const originalWidth = images[active]?.width ?? naturalWidth;
+    const zoom = Math.min(ZOOM, originalWidth / picture.width);
+    if (zoom < MIN_ZOOM) {
+      delete lens.dataset.on;
+      return;
+    }
     if (lens.dataset.src !== zoomSource) {
       // Loaded only on hover: the 2400 px original is never fetched for visitors who don't zoom.
       lens.style.backgroundImage = `url("${zoomSource}")`;
       lens.dataset.src = zoomSource;
     }
-    const width = picture.width * ZOOM;
-    const height = picture.height * ZOOM;
+    const width = picture.width * zoom;
+    const height = picture.height * zoom;
     const fx = Math.min(Math.max((event.clientX - picture.left) / picture.width, 0), 1);
     const fy = Math.min(Math.max((event.clientY - picture.top) / picture.height, 0), 1);
     const x = width > stage.width ? (stage.width - width) * fx : (stage.width - width) / 2;
@@ -279,7 +288,8 @@ export function BookGallery({ book }: { book: PublicBook }) {
             </p>
           </>
         )}
-        {images.length > 0 && (
+        {/* Only where the original has the detail to show: about 1.3× a 560 px stage. */}
+        {(images[active]?.width ?? 0) >= 750 && (
           <p className={styles.hint} aria-hidden="true">
             <Icon name="search" size={14} /> {t('zoomHint')}
           </p>

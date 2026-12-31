@@ -37,6 +37,8 @@
     "open": "View picture {{n}} of {{total}} full size",
     "close": "Close",
     "zoomHint": "Hover to zoom · click for full view",
+    "zoomIn": "Click to see the picture at full size",
+    "zoomOut": "Click to fit the screen again",
     "viewer": "Pictures of {{title}}"
   },
   "purchase": {
