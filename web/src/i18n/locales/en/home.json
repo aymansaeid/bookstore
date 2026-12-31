@@ -1,10 +1,10 @@
 {
   "hero": {
-    "badge": "Critical editions of the Islamic classics from Al-Risalah Publishers",
+    "badge": "Critical editions of the Islamic classics from trusted publishers",
     "title": "Treasures of the classical tradition, <em>chosen for you by Efendi</em>",
-    "lead": "Al-Risalah Publishers' editions of the great classics, edited by trusted scholars. Describe what you're looking for in your own words, and Efendi will point you to the edition that suits your level.",
+    "lead": "The great classics from the most trusted publishers, edited by reliable scholars. Describe what you're looking for in your own words, and Efendi will point you to the edition that suits your level.",
     "titleOff": "Treasures of the classical tradition, <em>in trusted editions</em>",
-    "leadOff": "Al-Risalah Publishers' editions of the great classics, edited by trusted scholars, for students at every level.",
+    "leadOff": "The great classics from the most trusted publishers, edited by reliable scholars, for students at every level.",
     "browse": "Browse the library",
     "ask": "Ask Efendi",
     "placeholder": "I'm a beginner and want a reliable edition of the Prophet's biography",
@@ -25,8 +25,8 @@
   },
   "strip": {
     "label": "About the store",
-    "publisherTitle": "Authorised distributor of Al-Risalah Publishers",
-    "publisherSub": "Original editions straight from the publisher, with trusted scholarly editing",
+    "publisherTitle": "The home of classical Islamic books in Istanbul",
+    "publisherSub": "Original editions from the most trusted publishers, reliably edited",
     "freeShippingTitle": "Free shipping within Turkey",
     "freeShippingSub": "On orders over {{amount}}",
     "shippingTitle": "Shipping in Turkey and abroad",

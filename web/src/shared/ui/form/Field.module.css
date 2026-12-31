@@ -62,8 +62,19 @@
   position: relative;
 }
 
+/*
+ * The password is typed left-to-right (dir="ltr" on the input), but the eye
+ * sits at the page's inline end: the left in Arabic, the right in English and
+ * Turkish. Pad that same physical side, so the dots never run under the eye.
+ */
 .withButton {
-  padding-inline-end: 52px;
+  padding-right: 52px;
+  padding-left: 16px;
+}
+
+[dir='rtl'] .withButton {
+  padding-right: 16px;
+  padding-left: 52px;
 }
 
 .reveal {

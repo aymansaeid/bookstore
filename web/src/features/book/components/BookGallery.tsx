@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type PointerEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { BookCover } from '@/features/catalog/components/BookCover';
@@ -25,6 +25,36 @@ async function share(title: string) {
   } catch {
     // The user closed the share sheet: nothing to report.
   }
+}
+
+function aim(event: PointerEvent<HTMLDivElement>) {
+  const box = event.currentTarget.getBoundingClientRect();
+  const x = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1);
+  const y = Math.min(Math.max((event.clientY - box.top) / box.height, 0), 1);
+  // Straight on the element: no React render on every mouse move.
+  event.currentTarget.style.setProperty('--zoom-x', `${String(x * 100)}%`);
+  event.currentTarget.style.setProperty('--zoom-y', `${String(y * 100)}%`);
+  event.currentTarget.dataset.zoom = 'on';
+}
+
+/**
+ * Magnifies the picture under the mouse, inside its own frame. Only for a
+ * mouse (CSS: hover + fine pointer); touch screens and keyboards are untouched.
+ */
+function HoverZoom({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className={styles.zoom}
+      onPointerMove={(event) => {
+        if (event.pointerType === 'mouse') aim(event);
+      }}
+      onPointerLeave={(event) => {
+        delete event.currentTarget.dataset.zoom;
+      }}
+    >
+      {children}
+    </div>
+  );
 }
 
 /** Spec 5.4 stage: big cover on a patterned paper stage, badges, tools, thumbnails. */
@@ -67,30 +97,32 @@ export function BookGallery({ book }: { book: PublicBook }) {
           </button>
         </div>
 
-        {current && !current.isCover ? (
-          // A spine, the back or a page: shown whole, not cut to a cover's shape.
-          <div className={styles.photoFrame}>
-            <img
-              className={styles.photo}
-              src={current.url}
-              srcSet={current.srcSet || undefined}
+        <HoverZoom>
+          {current && !current.isCover ? (
+            // A spine, the back or a page: shown whole, not cut to a cover's shape.
+            <div className={styles.photoFrame}>
+              <img
+                className={styles.photo}
+                src={current.url}
+                srcSet={current.srcSet || undefined}
+                sizes="(max-width: 768px) 70vw, 340px"
+                width={current.width ?? undefined}
+                height={current.height ?? undefined}
+                alt={current.altText ?? ''}
+                decoding="async"
+              />
+            </div>
+          ) : (
+            <BookCover
+              className={styles.cover}
+              title={book.title}
+              src={current?.url ?? book.coverImageUrl}
+              srcSet={current?.srcSet ?? book.coverImageSrcSet}
               sizes="(max-width: 768px) 70vw, 340px"
-              width={current.width ?? undefined}
-              height={current.height ?? undefined}
-              alt={current.altText ?? ''}
-              decoding="async"
+              priority
             />
-          </div>
-        ) : (
-          <BookCover
-            className={styles.cover}
-            title={book.title}
-            src={current?.url ?? book.coverImageUrl}
-            srcSet={current?.srcSet ?? book.coverImageSrcSet}
-            sizes="(max-width: 768px) 70vw, 340px"
-            priority
-          />
-        )}
+          )}
+        </HoverZoom>
       </div>
 
       {images.length > 1 && (

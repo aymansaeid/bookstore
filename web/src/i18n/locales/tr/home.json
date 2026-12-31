@@ -1,10 +1,10 @@
 {
   "hero": {
-    "badge": "Risâle Yayınları'ndan tahkikli klasik eserler",
+    "badge": "Güvenilir yayınevlerinden tahkikli klasik eserler",
     "title": "Tahkikli klasik eserlerin hazineleri, <em>Efendi sizin için seçiyor</em>",
-    "lead": "Müessesetü'r-Risâle Nâşirûn'un baskıları ve temel eserler, güvenilir tahkiklerle. Aradığınızı kendi cümlelerinizle anlatın, Efendi seviyenize en uygun baskıyı göstersin.",
+    "lead": "Temel eserler, en güvenilir yayınevlerinden ve güvenilir tahkiklerle. Aradığınızı kendi cümlelerinizle anlatın, Efendi seviyenize en uygun baskıyı göstersin.",
     "titleOff": "Tahkikli klasik eserlerin hazineleri, <em>güvenilir baskılarla</em>",
-    "leadOff": "Müessesetü'r-Risâle Nâşirûn'un baskıları ve temel eserler, güvenilir tahkiklerle; her seviyedeki ilim talebesi için.",
+    "leadOff": "Temel eserler, en güvenilir yayınevlerinden ve güvenilir tahkiklerle; her seviyedeki ilim talebesi için.",
     "browse": "Kitaplığa göz at",
     "ask": "Efendi'ye sorun",
     "placeholder": "Yeni başlayan bir öğrenciyim, güvenilir tahkikli bir siyer kitabı arıyorum",
@@ -24,8 +24,8 @@
   },
   "strip": {
     "label": "Mağaza hakkında",
-    "publisherTitle": "Müessesetü'r-Risâle Nâşirûn'un yetkili distribütörü",
-    "publisherSub": "Doğrudan yayınevinden orijinal baskılar, güvenilir tahkiklerle",
+    "publisherTitle": "İstanbul'da klasik İslami eserlerin evi",
+    "publisherSub": "En güvenilir yayınevlerinden orijinal baskılar, güvenilir tahkiklerle",
     "freeShippingTitle": "Türkiye içi ücretsiz kargo",
     "freeShippingSub": "{{amount}} üzeri siparişlerde",
     "shippingTitle": "Türkiye içi ve yurt dışı kargo",

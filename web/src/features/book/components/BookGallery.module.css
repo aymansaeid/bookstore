@@ -31,19 +31,55 @@
   filter: blur(3px);
 }
 
-.cover {
+/* Holds the cover or photo; the zoom happens inside it. */
+.zoom {
+  /* 2.2×: enough to read a cover's small print, a spine or a page. */
+  --zoom: 2.2;
+
+  position: relative;
   z-index: 1;
   inline-size: 100%;
   max-inline-size: 340px;
 }
 
+.cover {
+  inline-size: 100%;
+}
+
 /* Same box as the cover, so switching photos doesn't move the page. */
 .photoFrame {
   position: relative;
-  z-index: 1;
   inline-size: 100%;
-  max-inline-size: 340px;
   aspect-ratio: 2 / 2.95;
+}
+
+/* Mouse over the picture: magnify the spot under the pointer, kept inside the frame. */
+@media (hover: hover) and (pointer: fine) {
+  .zoom {
+    cursor: zoom-in;
+  }
+
+  .zoom > * {
+    transition: transform 0.2s ease-out;
+  }
+
+  .zoom[data-zoom='on'] {
+    overflow: hidden;
+    border-radius: 6px;
+  }
+
+  .zoom[data-zoom='on'] > * {
+    transform: scale(var(--zoom));
+    transform-origin: var(--zoom-x, 50%) var(--zoom-y, 50%);
+    transition: transform-origin 0.05s linear;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  .zoom > *,
+  .zoom[data-zoom='on'] > * {
+    transition: none;
+  }
 }
 
 /* Fills the box but keeps its own shape: a tall spine or a wide card shows whole. */

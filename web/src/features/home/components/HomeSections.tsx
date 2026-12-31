@@ -58,10 +58,10 @@ export function PublisherStrip() {
     <section className={styles.strip} aria-label={t('label')}>
       <div className={cx('wrap', styles.stripInner)}>
         <div className={styles.publisher}>
-          {/* The publisher's seal stays Arabic in every language: it is their mark. */}
+          {/* The store's own seal, not one publisher's: it sells from many. Arabic in every language: it is the mark. */}
           <span className={styles.seal} aria-hidden="true">
-            الرسالة
-            <small>ناشرون</small>
+            كتاب
+            <small>أفندي</small>
           </span>
           <div>
             <p className={styles.publisherTitle}>{t('publisherTitle')}</p>
