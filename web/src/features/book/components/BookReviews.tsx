@@ -114,11 +114,7 @@ function ReviewForm({ bookId, onDone }: { bookId: number; onDone: () => void }) 
         render={({ field }) => <StarInput value={field.value} onChange={field.onChange} />}
       />
       {errors.rating?.message && <p className={styles.fieldError}>{errors.rating.message}</p>}
-      <TextField
-        label={t('reviewTitle')}
-        error={errors.title?.message}
-        {...register('title')}
-      />
+      <TextField label={t('reviewTitle')} error={errors.title?.message} {...register('title')} />
       <TextAreaField label={t('body')} error={errors.body?.message} {...register('body')} />
       <Button type="submit" variant="ink" disabled={isSubmitting}>
         {isSubmitting ? t('sending') : t('send')}

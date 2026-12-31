@@ -30,7 +30,14 @@
     "share": "Share this book",
     "copied": "Link to the book copied",
     "images": "Book images",
-    "image": "Image {{n}}"
+    "image": "Image {{n}}",
+    "prev": "Previous picture",
+    "next": "Next picture",
+    "counter": "{{n}} / {{total}}",
+    "open": "View picture {{n}} of {{total}} full size",
+    "close": "Close",
+    "zoomHint": "Hover to zoom · click for full view",
+    "viewer": "Pictures of {{title}}"
   },
   "purchase": {
     "insteadOf": "was ",

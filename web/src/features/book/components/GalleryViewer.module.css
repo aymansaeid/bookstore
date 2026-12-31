@@ -1,0 +1,157 @@
+/* Full-screen picture viewer. */
+.viewer {
+  inline-size: 100vw;
+  max-inline-size: 100vw;
+  block-size: 100dvh;
+  max-block-size: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #121010;
+  color: #fff;
+}
+
+.viewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.viewer::backdrop {
+  background: #121010;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+}
+
+.count {
+  flex: none;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  flex: 1;
+  overflow: hidden;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 50%;
+  color: #fff;
+}
+
+.close:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: 0;
+  padding: 8px 12px;
+  /* Pinch-zoom stays available; horizontal swipes are ours. */
+  touch-action: pan-y pinch-zoom;
+}
+
+.image {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.arrow {
+  position: absolute;
+  inset-block-start: 50%;
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  transform: translateY(-50%);
+}
+
+.arrow:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.arrow:disabled {
+  opacity: 0.25;
+}
+
+.prev {
+  inset-inline-start: 12px;
+}
+
+.prev svg {
+  transform: scaleX(-1);
+}
+
+.next {
+  inset-inline-end: 12px;
+}
+
+[dir='ltr'] .prev svg {
+  transform: none;
+}
+
+[dir='ltr'] .next svg {
+  transform: scaleX(-1);
+}
+
+.thumbs {
+  display: flex;
+  justify-content: safe center;
+  gap: 8px;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.thumb {
+  display: block;
+  flex: none;
+  inline-size: 56px;
+  block-size: 56px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  opacity: 0.6;
+}
+
+.thumb img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.active {
+  border-color: #fff;
+  opacity: 1;
+}
+
+/* Phones: swipe instead of arrows over the picture. */
+@media (max-width: 767px) {
+  .arrow {
+    display: none;
+  }
+}

@@ -28,7 +28,14 @@
     "share": "Kitabı paylaş",
     "copied": "Kitabın bağlantısı kopyalandı",
     "images": "Kitap görselleri",
-    "image": "Görsel {{n}}"
+    "image": "Görsel {{n}}",
+    "prev": "Önceki görsel",
+    "next": "Sonraki görsel",
+    "counter": "{{n}} / {{total}}",
+    "open": "{{total}} görselden {{n}}. görseli tam boyutta göster",
+    "close": "Kapat",
+    "zoomHint": "Yakınlaştırmak için üzerine gelin · tam görünüm için tıklayın",
+    "viewer": "{{title}} görselleri"
   },
   "purchase": {
     "insteadOf": "önceki fiyat ",
