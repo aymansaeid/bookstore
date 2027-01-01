@@ -54,6 +54,8 @@ public sealed class BookStoreDbContext(DbContextOptions<BookStoreDbContext> opti
     public DbSet<LoyaltyTransaction> LoyaltyTransactions => Set<LoyaltyTransaction>();
 
     public DbSet<AiConversation> AiConversations => Set<AiConversation>();
+    public DbSet<AiUsageEntry> AiUsageEntries => Set<AiUsageEntry>();
+    public DbSet<BookTranslationDraft> BookTranslationDrafts => Set<BookTranslationDraft>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
