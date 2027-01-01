@@ -9,7 +9,14 @@ import { cx } from '@/shared/lib/cx';
 import { formatCount, formatDateTime } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button/Button';
 import { FormAlert, TextAreaField, TextField } from '@/shared/ui/form/Field';
+import { Spark } from '@/shared/ui/Spark/Spark';
 import { toast } from '@/shared/ui/toast/toastStore';
+
+import {
+  formatUsd,
+  useSuggestTranslation,
+  useTranslationSummary,
+} from '@/features/admin/machineTranslation/api';
 
 import type { AdminBook } from '../api';
 import { useAdminBooks } from '../queries';
@@ -133,6 +140,10 @@ function TranslationForm({
   const [draft, setDraft] = useState(initial);
   const [problems, setProblems] = useState<Partial<Record<DraftField, string>>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  const suggest = useSuggestTranslation(bookId, language);
+  const machine = useTranslationSummary().data;
+  const budgetSpent = machine?.budgetExhausted === true;
   const goNext = useRef(false);
   const save = useSaveTranslation(bookId, language);
   const remove = useDeleteTranslation(bookId, language);
@@ -158,6 +169,39 @@ function TranslationForm({
   });
 
   const highlightCount = lines(draft.highlights).length;
+  const hasText = [
+    draft.title,
+    draft.subtitle,
+    draft.author,
+    draft.description,
+    draft.editionLabel,
+    draft.highlights,
+  ].some((value) => value.trim() !== '');
+
+  /** Claude's text goes into the form only: nothing reaches the shop until «حفظ». */
+  const translateNow = () => {
+    if (hasText && !confirmReplace) {
+      setConfirmReplace(true);
+      return;
+    }
+    setConfirmReplace(false);
+    suggest.mutate(undefined, {
+      onSuccess: (text) => {
+        setDraft({
+          title: text.title,
+          subtitle: text.subtitle ?? '',
+          author: text.author ?? '',
+          description: text.description ?? '',
+          editionLabel: text.editionLabel ?? '',
+          highlights: text.highlights.join('\n'),
+        });
+        setProblems({});
+        toast.success(
+          `الترجمة ${meta?.label ?? ''} جاهزة في النموذج. راجعها ثم احفظ. الكلفة ${formatUsd(text.costUsd, true)}.`,
+        );
+      },
+    });
+  };
 
   return (
     <form
@@ -187,6 +231,37 @@ function TranslationForm({
       {save.isError && !(save.error instanceof ApiError && save.error.code === 'Validation') && (
         <FormAlert>{errorMessage(save.error)}</FormAlert>
       )}
+
+      {machine?.enabled !== false && (
+        <div className={styles.machine}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={cx(styles.machineButton, confirmReplace && styles.confirm)}
+            disabled={suggest.isPending || budgetSpent}
+            aria-busy={suggest.isPending}
+            onClick={translateNow}
+            onBlur={() => {
+              setConfirmReplace(false);
+            }}
+          >
+            <Spark size={14} />
+            {suggest.isPending
+              ? 'أفندي يترجم…'
+              : confirmReplace
+                ? 'اضغط مجدداً لاستبدال ما في النموذج'
+                : 'ترجم تلقائياً'}
+          </Button>
+          <p className={styles.machineNote} aria-live="polite">
+            {suggest.isPending
+              ? 'قد يستغرق حتى ٤٠ ثانية. لا تغلق الصفحة.'
+              : budgetSpent
+                ? 'نفدت ميزانية الترجمة لهذا الشهر.'
+                : 'يملأ النموذج فقط. راجع الترجمة ثم اضغط «حفظ».'}
+          </p>
+        </div>
+      )}
+      {suggest.isError && <FormAlert>{errorMessage(suggest.error)}</FormAlert>}
 
       <Row source={source.title}>
         <TextField label="العنوان" maxLength={LIMITS.title} required {...field('title')} />

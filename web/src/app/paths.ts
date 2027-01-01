@@ -88,6 +88,7 @@ export const paths = {
     customers: '/admin/customers',
     customer: (id: number) => `/admin/customers/${seg(id)}`,
     legal: '/admin/legal',
+    translations: '/admin/translations',
     reports: '/admin/reports',
     auditLog: '/admin/audit-log',
     health: '/admin/health',

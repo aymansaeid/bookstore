@@ -78,7 +78,7 @@ const storefrontRoutes: RouteObject[] = [
   // Account
   {
     path: 'account',
-    
+
     // Tables, pagination and form buttons reach the bottom-left corner here,
     // where the floating button sits. The account menu links to Efendi instead.
     handle: { hideFab: true } satisfies ShellHandle,
@@ -167,8 +167,12 @@ const adminRoutes: RouteObject[] = [
   { path: 'shipping', lazy: lazyComponent(() => import('@/pages/admin/AdminShippingPage')) },
   { path: 'reviews', lazy: lazyComponent(() => import('@/pages/admin/AdminReviewsPage')) },
   { path: 'customers', lazy: lazyComponent(() => import('@/pages/admin/AdminCustomersPage')) },
-  { path: 'customers/:id', lazy: lazyComponent(() => import('@/pages/admin/AdminCustomerPage'))},
+  { path: 'customers/:id', lazy: lazyComponent(() => import('@/pages/admin/AdminCustomerPage')) },
   { path: 'legal', lazy: lazyComponent(() => import('@/pages/admin/AdminLegalPage')) },
+  {
+    path: 'translations',
+    lazy: lazyComponent(() => import('@/pages/admin/AdminTranslationsPage')),
+  },
   { path: 'reports', lazy: lazyComponent(() => import('@/pages/admin/AdminReportsPage')) },
   { path: 'audit-log', lazy: lazyComponent(() => import('@/pages/admin/AdminAuditLogPage')) },
   { path: 'health', lazy: lazyComponent(() => import('@/pages/admin/AdminHealthPage')) },

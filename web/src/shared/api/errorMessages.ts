@@ -13,6 +13,15 @@ import { ApiError } from './ApiError';
  * common.json → errors, in all three languages.
  */
 const ADMIN_MESSAGES: Readonly<Record<string, string>> = {
+  'MachineTranslation.BudgetExhausted': 'نفدت ميزانية الترجمة لهذا الشهر.',
+  'MachineTranslation.Disabled': 'الترجمة التلقائية متوقفة.',
+  'MachineTranslation.ProviderUnavailable': 'تعذّر الوصول إلى المترجم، حاول بعد قليل.',
+  'MachineTranslation.InvalidReply': 'لم تخرج ترجمة صالحة، حاول مرة أخرى.',
+  'MachineTranslation.Refused': 'لم تخرج ترجمة صالحة، حاول مرة أخرى.',
+  'MachineTranslation.DraftNotFound': 'لم نعثر على هذه المسودة.',
+  'MachineTranslation.DraftNotReady': 'هذه المسودة ليست جاهزة للتطبيق.',
+  'MachineTranslation.DraftClosed': 'طُبّقت هذه المسودة أو تُجوهلت من قبل.',
+  'MachineTranslation.SourceChanged': 'تغيّر النص العربي بعد الترجمة.',
   'Order.TransferAmountShort': 'المبلغ الواصل أقل من إجمالي الطلب.',
   'Order.NoPaymentReference':
     'لا يوجد مرجع دفع لهذا الطلب، فلا يمكن استرداده تلقائياً. استرده يدوياً من مزوّد الدفع.',

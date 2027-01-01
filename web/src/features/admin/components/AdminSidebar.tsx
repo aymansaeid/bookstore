@@ -5,6 +5,7 @@ import { formatBadgeCount } from '@/shared/lib/format';
 import { Icon } from '@/shared/ui/Icon/Icon';
 import { Logo } from '@/shared/ui/Logo/Logo';
 
+import { useTranslationSummary } from '../machineTranslation/api';
 import { ADMIN_NAV } from '../navigation';
 import { useDashboard } from '../queries';
 import { usePendingReturnsCount } from '../returns/queries';
@@ -17,6 +18,7 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const dashboard = useDashboard(30);
   const pendingReturns = usePendingReturnsCount();
   const pendingReviews = usePendingReviewsCount();
+  const translations = useTranslationSummary();
   const counts = {
     awaitingShipment: {
       value: dashboard.data?.ordersAwaitingShipment ?? 0,
@@ -24,6 +26,7 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
     },
     pendingReturns: { value: pendingReturns.data ?? 0, label: 'إرجاعات بانتظار القرار' },
     pendingReviews: { value: pendingReviews.data ?? 0, label: 'مراجعات بانتظار النشر' },
+    readyTranslations: { value: translations.data?.ready ?? 0, label: 'ترجمات جاهزة للمراجعة' },
   };
 
   return (
@@ -46,7 +49,15 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
                   onClick={onNavigate}
                 >
                   <Icon name={item.icon} size={18} />
-                  <span className={styles.label}>{item.label}</span>
+                  <span className={styles.label}>
+                    {item.label}
+                    {item.ai && (
+                      <span className={styles.ai} aria-hidden="true">
+                        {' '}
+                        ✦
+                      </span>
+                    )}
+                  </span>
                   {item.soon && <span className={styles.soonTag}>قريباً</span>}
                   {item.badge && counts[item.badge].value > 0 && (
                     <span className={styles.badge}>

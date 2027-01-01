@@ -9,7 +9,9 @@ export interface AdminNavItem {
   end?: boolean;
   /** Not built yet: shown, marked «قريباً». */
   soon?: boolean;
-  badge?: 'awaitingShipment' | 'pendingReturns' | 'pendingReviews';
+  badge?: 'awaitingShipment' | 'pendingReturns' | 'pendingReviews' | 'readyTranslations';
+  /** «✦» after the label: done by Claude. */
+  ai?: boolean;
 }
 
 /** Spec 5.10 sidebar: four groups. */
@@ -27,6 +29,13 @@ export const ADMIN_NAV: readonly { title: string; items: AdminNavItem[] }[] = [
       { label: 'الطلبات', to: paths.admin.orders, icon: 'box', badge: 'awaitingShipment' },
       { label: 'الإرجاعات', to: paths.admin.returns, icon: 'arrowr', badge: 'pendingReturns' },
       { label: 'الكتب والطبعات', to: paths.admin.books, icon: 'book' },
+      {
+        label: 'الترجمة التلقائية',
+        to: paths.admin.translations,
+        icon: 'globe',
+        badge: 'readyTranslations',
+        ai: true,
+      },
       { label: 'المخزون والتوريد', to: paths.admin.inventory, icon: 'sliders' },
       { label: 'الأقسام', to: paths.admin.categories, icon: 'menu' },
       { label: 'المحققون والمؤلفون', to: paths.admin.muhaqqiqs, icon: 'user' },

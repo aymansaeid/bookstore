@@ -197,3 +197,25 @@
   justify-items: start;
   gap: 8px;
 }
+
+/* «✦ ترجم تلقائياً»: Claude fills the form; the admin reviews and saves. */
+.machine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--gold);
+  border-radius: 14px;
+  background: var(--goldl);
+}
+
+.machineButton {
+  min-block-size: 44px;
+}
+
+.machineNote {
+  flex: 1 1 200px;
+  color: var(--ink3);
+  font-size: 13px;
+}
