@@ -35,6 +35,8 @@
     "open": "{{total}} görselden {{n}}. görseli tam boyutta göster",
     "close": "Kapat",
     "zoomHint": "Yakınlaştırmak için üzerine gelin · tam görünüm için tıklayın",
+    "zoomIn": "Tam boyutta görmek için tıklayın",
+    "zoomOut": "Ekrana sığdırmak için tıklayın",
     "viewer": "{{title}} görselleri"
   },
   "purchase": {

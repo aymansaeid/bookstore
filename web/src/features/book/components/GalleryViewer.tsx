@@ -11,6 +11,8 @@ import styles from './GalleryViewer.module.css';
 
 /** A swipe this long (px) changes the picture. */
 const SWIPE = 50;
+/** Zoom is offered only when the original is clearly bigger than the picture on screen. */
+const MIN_GAIN = 1.25;
 
 interface GalleryViewerProps {
   title: string;
@@ -21,15 +23,20 @@ interface GalleryViewerProps {
 }
 
 /**
- * Full-screen viewer: the original at the largest size the screen allows,
- * arrows, swipe, arrow keys, thumbnails, Esc to close. Phones can pinch.
+ * Full-screen viewer. Each picture fits the screen but is never stretched past
+ * its real resolution, so it stays sharp. When the original is bigger than what
+ * fits, a click shows it at full size and the mouse moves around it.
  */
 export function GalleryViewer({ title, images, start, onClose }: GalleryViewerProps) {
   const { t } = useTranslation('book', { keyPrefix: 'gallery' });
   const dialogRef = useRef<HTMLDialogElement>(null);
   const thumbsRef = useRef<HTMLUListElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
   const swipeRef = useRef<number | null>(null);
   const [index, setIndex] = useState(start);
+  const [zoomed, setZoomed] = useState(false);
+  const [canZoom, setCanZoom] = useState(false);
   const rtl = UI_DIRECTION === 'rtl';
   const image = images[index] ?? images[0];
   const count = images.length;
@@ -45,7 +52,47 @@ export function GalleryViewer({ title, images, start, onClose }: GalleryViewerPr
   }, [index]);
 
   const go = (next: number) => {
-    setIndex(Math.min(Math.max(next, 0), count - 1));
+    const target = Math.min(Math.max(next, 0), count - 1);
+    if (target === index) return;
+    setZoomed(false);
+    setCanZoom(false);
+    setIndex(target);
+  };
+
+  /** After load: is there more detail in the file than fits on screen? */
+  const measure = () => {
+    const img = imageRef.current;
+    if (!img || img.clientWidth === 0) return;
+    setCanZoom(img.naturalWidth / img.clientWidth >= MIN_GAIN);
+  };
+
+  /** Full-size picture: the point under the mouse comes into view. */
+  const pan = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    const img = imageRef.current;
+    if (!canvas || !img) return;
+    const box = canvas.getBoundingClientRect();
+    const fx = Math.min(Math.max((clientX - box.left) / box.width, 0), 1);
+    const fy = Math.min(Math.max((clientY - box.top) / box.height, 0), 1);
+    const x = Math.min(0, (box.width - img.naturalWidth) * fx);
+    const y = Math.min(0, (box.height - img.naturalHeight) * fy);
+    img.style.transform = `translate(${String(x)}px, ${String(y)}px)`;
+  };
+
+  const toggleZoom = (event: PointerEvent<HTMLImageElement>) => {
+    if (event.pointerType !== 'mouse' || !canZoom) return;
+    const img = imageRef.current;
+    if (zoomed) {
+      if (img) img.style.transform = '';
+      setZoomed(false);
+    } else {
+      setZoomed(true);
+      // Placed under the mouse once the full-size layout applies.
+      const { clientX, clientY } = event;
+      requestAnimationFrame(() => {
+        pan(clientX, clientY);
+      });
+    }
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -102,15 +149,25 @@ export function GalleryViewer({ title, images, start, onClose }: GalleryViewerPr
           swipeRef.current = null;
         }}
       >
-        <img
-          key={image.id}
-          className={styles.image}
-          src={image.url}
-          srcSet={image.srcSet || undefined}
-          sizes="100vw"
-          alt={image.altText ?? t('image', { n: formatCount(index + 1) })}
-          decoding="async"
-        />
+        <div ref={canvasRef} className={cx(styles.canvas, zoomed && styles.zoomed)}>
+          {/* The original file, no srcset: the browser shows it at its real size or smaller, never stretched. */}
+          <img
+            ref={imageRef}
+            key={image.id}
+            className={cx(styles.image, canZoom && styles.zoomable)}
+            src={image.url}
+            width={image.width ?? undefined}
+            height={image.height ?? undefined}
+            alt={image.altText ?? t('image', { n: formatCount(index + 1) })}
+            decoding="async"
+            draggable={false}
+            onLoad={measure}
+            onPointerUp={toggleZoom}
+            onPointerMove={(event) => {
+              if (zoomed && event.pointerType === 'mouse') pan(event.clientX, event.clientY);
+            }}
+          />
+        </div>
         {count > 1 && (
           <>
             <button
@@ -136,6 +193,11 @@ export function GalleryViewer({ title, images, start, onClose }: GalleryViewerPr
               <Icon name="arrow" size={24} />
             </button>
           </>
+        )}
+        {canZoom && (
+          <p className={styles.hint} aria-hidden="true">
+            {zoomed ? t('zoomOut') : t('zoomIn')}
+          </p>
         )}
       </div>
 
