@@ -5,6 +5,7 @@ import { paths } from '@/app/paths';
 import { useCartStore } from '@/features/cart/cartStore';
 import { CountrySelect, ShippingOptions } from '@/features/checkout/components/ShippingChoice';
 import type { Quote } from '@/features/checkout/types';
+import { RateLine } from '@/features/currency/RateNotices';
 import { codeMessage } from '@/shared/api/errorMessages';
 import { cx } from '@/shared/lib/cx';
 import { formatMoney } from '@/shared/lib/format';
@@ -120,6 +121,7 @@ export function CartSummary({ quote, stale }: { quote: Quote | undefined; stale:
           </div>
         </dl>
       )}
+      {quote && <RateLine currency={quote.currency} rate={quote.exchangeRate} />}
 
       {canCheckout ? (
         <Link to={paths.checkout} className={buttonClass('red', 'md', styles.checkout)}>

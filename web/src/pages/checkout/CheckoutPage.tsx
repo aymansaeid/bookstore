@@ -42,7 +42,10 @@ import { useQuoteSelfHeal } from '@/features/checkout/useQuoteSelfHeal';
 import { paymentMethodKeys, usePaymentMethods } from '@/features/checkout/usePaymentMethods';
 import { storeKeys, useStoreConfig } from '@/features/store/queries';
 import { i18n } from '@/i18n';
+import { useCurrency } from '@/features/currency/currency';
+import { RATE_UNAVAILABLE, RateUnavailableNotice } from '@/features/currency/RateNotices';
 import { ApiError } from '@/shared/api/ApiError';
+import { getCurrency } from '@/shared/api/currency';
 import type { ManualPaymentMethod, OrderChannel } from '@/shared/api/enums';
 import { codeMessage, errorMessage } from '@/shared/api/errorMessages';
 import { serverFieldErrors } from '@/shared/api/formErrors';
@@ -165,6 +168,7 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
   const payments = usePaymentMethods(
     selectedAddress?.countryCode ?? countryCode,
     data?.total ?? null,
+    data?.currency ?? null,
   );
   const methods = payments.data;
   // A choice that became unavailable (new country or total) counts as no choice.
@@ -195,6 +199,11 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
   /** Two taps in the same instant send one request (the same key would return the same order anyway). */
   const inFlight = useRef(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
+  /** 409 Checkout.TotalChanged: the re-quoted total is shown once it arrives. */
+  const [totalChanged, setTotalChanged] = useState(false);
+  /** 409 Currency.RateUnavailable at checkout, for this currency (the quote may not know yet). */
+  const [rateRefusedFor, setRateRefusedFor] = useState<string | null>(null);
+  const currency = useCurrency();
 
   // Rules are read from the stores when validation runs (see checkoutResolver).
   const resolver = useMemo(
@@ -272,6 +281,7 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
     paymentMethod: ManualPaymentMethod,
     channel: OrderChannel,
     confirmedTotal: number,
+    currency: string,
   ): CheckoutRequest => {
     const cart = useCartStore.getState();
     const optional = (value: string) => (value === '' ? null : value);
@@ -303,6 +313,7 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
       channel,
       confirmOrder: true,
       confirmedTotal,
+      currency,
     };
   };
 
@@ -364,12 +375,28 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
 
     if (code === 'Checkout.TotalChanged') {
       // Re-quote, show the new total, confirm again with a new key (API §5d).
+      // Never sent again on its own: the customer ticks and confirms the new total.
       useCheckoutStore.getState().clearAttempt();
       setAgreedTotal(null);
       void queryClient.invalidateQueries({ queryKey: quoteKeys.all });
-      const message = t('totalChanged');
-      setReviewError(message);
-      toast.error(message);
+      setReviewError(null);
+      setTotalChanged(true);
+      toast.error(t('totalChanged'));
+      return;
+    }
+    if (code === 'Currency.RateUnavailable') {
+      // No lira rate right now: stay on the review and offer dollars.
+      useCheckoutStore.getState().clearAttempt();
+      setAgreedTotal(null);
+      void queryClient.invalidateQueries({ queryKey: quoteKeys.all });
+      setRateRefusedFor(data?.currency ?? currency);
+      setReviewError(null);
+      toast.error(errorMessage(error));
+      return;
+    }
+    if (code === 'Currency.Unsupported') {
+      // A bug on our side (we only send TRY or USD): log it, don't alarm the customer.
+      console.error('Checkout refused the currency', error);
       return;
     }
     if (code === 'Checkout.PaymentMethodUnavailable') {
@@ -433,9 +460,17 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
     inFlight.current = true;
     setSending(true);
     setReviewError(null);
+    setTotalChanged(false);
     try {
       const response = await placeOrder(
-        buildRequest(review.values, termsVersion, method, review.channel, data.total),
+        buildRequest(
+          review.values,
+          termsVersion,
+          method,
+          review.channel,
+          data.total,
+          data.currency,
+        ),
       );
       if (response.payment) {
         // Manual order placed: the success page shows the IBAN or the COD note.
@@ -475,6 +510,8 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
         couponCode: cart.couponCode,
         shippingMethod: cart.shippingMethod,
         giftWrap: cart.giftWrap,
+        readingPathId: cart.readingPathId,
+        currency: data?.currency ?? getCurrency(),
       },
       buyer: {
         name: address?.recipientName ?? optional(values.recipientName) ?? '—',
@@ -495,6 +532,11 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
   };
 
   const problems = (data?.problems ?? []).filter((problem) => !SELF_HEALED.has(problem.code));
+  // No lira rate (in the quote, or a 409 at checkout): offer dollars instead.
+  const rateUnavailable =
+    (rateRefusedFor !== null && rateRefusedFor === currency) ||
+    problems.some((problem) => problem.code === RATE_UNAVAILABLE);
+  const listedProblems = problems.filter((problem) => problem.code !== RATE_UNAVAILABLE);
   const quantities = new Map(lines.map((line) => [line.bookId, line.quantity]));
   const busy = isSubmitting || redirecting || sending;
   // Only an older API closes checkout for a language; it now always falls back (API §2b).
@@ -559,9 +601,10 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
           <CheckoutSteps current="done" />
         </header>
 
-        {problems.length > 0 && (
+        {rateUnavailable && <RateUnavailableNotice />}
+        {listedProblems.length > 0 && (
           <div className={styles.problems} role="alert">
-            {problems.map((problem) => (
+            {listedProblems.map((problem) => (
               <p key={problem.code}>{codeMessage(problem.code)}</p>
             ))}
             <Link to={paths.cart} className={buttonClass('ghost', 'sm')}>
@@ -600,7 +643,13 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
           onConfirm={() => {
             if (agreedTotal === data.total && quote.isCurrent) setConfirming(true);
           }}
-          error={reviewError}
+          error={
+            totalChanged
+              ? quote.isCurrent
+                ? t('totalChangedTo', { amount: formatMoney(data.total, data.currency) })
+                : t('totalChanged')
+              : reviewError
+          }
           busy={sending || redirecting}
         />
 
@@ -641,9 +690,10 @@ function CheckoutForm({ customer }: { customer: Customer | null }) {
         <CheckoutSteps current="checkout" />
       </header>
 
-      {problems.length > 0 && (
+      {rateUnavailable && <RateUnavailableNotice />}
+      {listedProblems.length > 0 && (
         <div className={styles.problems} role="alert">
-          {problems.map((problem) => (
+          {listedProblems.map((problem) => (
             <p key={problem.code}>{codeMessage(problem.code)}</p>
           ))}
           <Link to={paths.cart} className={buttonClass('ghost', 'sm')}>

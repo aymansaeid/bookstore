@@ -4,7 +4,12 @@ import { apiRequest } from '@/shared/api/http';
 /** API guide §4, §2b StoreConfigDto, for the page's language. */
 export interface StoreConfig {
   storeName: string;
+  /** The currency this request is priced in (X-Currency, else the language's default). */
   currency: string;
+  /** Where prices are kept: USD. */
+  baseCurrency: string;
+  /** What the switcher can offer, e.g. ["TRY", "USD"]. */
+  supportedCurrencies: string[];
   /** Checkout must send this back as acceptedTermsVersion (§5c). */
   termsVersion: string;
   checkoutSessionMinutes: number;

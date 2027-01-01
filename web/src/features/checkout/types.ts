@@ -14,6 +14,8 @@ export interface QuoteRequest {
   shippingMethod: string | null;
   giftWrap: boolean;
   readingPathId: number | null;
+  /** The currency to price and pay in (the visitor's choice); null → the API's default. */
+  currency: string | null;
 }
 
 export interface QuoteLine {
@@ -75,6 +77,8 @@ export interface Quote {
   total: number;
   canCheckout: boolean;
   problems: QuoteProblem[];
+  /** TRY per USD behind lira amounts; null when priced in dollars. */
+  exchangeRate: number | null;
 }
 
 /** API §5 ShippingAddressDto. For pickup only recipientName and phone matter. */
@@ -109,6 +113,8 @@ export interface CheckoutRequest {
   confirmOrder: true;
   /** Exactly the quote total the customer confirmed; never computed here. */
   confirmedTotal: number;
+  /** The last quote's currency: the order is priced and paid in it. */
+  currency: string;
 }
 
 /** API §5d BankAccountDto. */
@@ -117,6 +123,8 @@ export interface BankAccount {
   bankName: string;
   iban: string;
   swift: string | null;
+  /** This account's currency: a lira order gets the lira IBAN, a dollar order the dollar one. */
+  currency: string;
 }
 
 /**
@@ -150,7 +158,11 @@ export interface CheckoutResponse {
 }
 
 export type PaymentUnavailableReason =
-  'CountryNotSupported' | 'OrderTotalTooHigh' | 'CountryRequired' | 'Disabled';
+  | 'CountryNotSupported'
+  | 'CurrencyNotSupported'
+  | 'OrderTotalTooHigh'
+  | 'CountryRequired'
+  | 'Disabled';
 
 /** API §5d GET /api/orders/payment-methods. */
 export interface PaymentMethodOption {
@@ -169,7 +181,7 @@ export interface PaymentMethods {
 /** API §5c POST /api/legal/checkout-preview. */
 export interface LegalPreviewRequest {
   language: string;
-  quote: Omit<QuoteRequest, 'readingPathId'>;
+  quote: QuoteRequest;
   buyer: {
     name: string;
     email: string | null;

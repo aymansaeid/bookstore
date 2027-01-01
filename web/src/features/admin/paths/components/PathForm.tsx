@@ -82,7 +82,7 @@ export function PathForm({
     picked.map((book) => book.price),
     percent,
   );
-  const currency = picked[0]?.currency ?? 'TRY';
+  const currency = picked[0]?.currency ?? 'USD';
 
   return (
     <form

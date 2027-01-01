@@ -59,7 +59,10 @@ export default function AccountPointsPage() {
               {formatCount(data.balance)} <span>{t('points.unit', { count: data.balance })}</span>
             </p>
             <p className={styles.worth}>
-              {t('points.worth', { amount: formatMoney(data.balance * data.currencyPerPoint) })}
+              {t('points.worth', {
+                // Points are counted in the store's base currency, dollars.
+                amount: formatMoney(data.balance * data.currencyPerPoint, 'USD'),
+              })}
             </p>
             {data.nextTier && (
               <p className={styles.next}>

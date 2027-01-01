@@ -5,7 +5,7 @@ import { LANGUAGE_NAMES, UI_LANGUAGE } from '@/app/locale';
 import { paths } from '@/app/paths';
 import { useStoreConfig } from '@/features/store/queries';
 import { cx } from '@/shared/lib/cx';
-import { formatAmount, formatCount } from '@/shared/lib/format';
+import { formatCount, formatMoney } from '@/shared/lib/format';
 import { Spark } from '@/shared/ui/Spark/Spark';
 
 import styles from './AnnouncementBar.module.css';
@@ -13,12 +13,15 @@ import styles from './AnnouncementBar.module.css';
 interface AnnouncementBarProps {
   /** From GET /api/shipping/rates (TR row), wired in step 3. */
   freeShippingThreshold?: number;
+  /** The threshold's currency, from the same response. */
+  currency: string;
   /** Number of countries in GET /api/shipping/rates. */
   countriesShippedTo?: number;
 }
 
 export function AnnouncementBar({
   freeShippingThreshold,
+  currency,
   countriesShippedTo,
 }: AnnouncementBarProps) {
   const { t } = useTranslation();
@@ -27,7 +30,7 @@ export function AnnouncementBar({
   const shippingText =
     freeShippingThreshold === undefined
       ? t('announcement.shippingFast')
-      : t('announcement.shippingFree', { amount: formatAmount(freeShippingThreshold) });
+      : t('announcement.shippingFree', { amount: formatMoney(freeShippingThreshold, currency) });
   // `n` is the count in the page's digits (٥ in Arabic); `count` picks the plural form.
   const countriesText =
     countriesShippedTo === undefined
@@ -56,9 +59,6 @@ export function AnnouncementBar({
 
         <div className={styles.side}>
           <span>{LANGUAGE_NAMES[UI_LANGUAGE]}</span>
-          <span lang="en" dir="ltr">
-            TRY ₺
-          </span>
           <Link to={paths.trackOrder} className={styles.link}>
             {t('announcement.trackOrder')}
           </Link>

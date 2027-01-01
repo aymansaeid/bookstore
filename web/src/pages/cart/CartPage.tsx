@@ -10,6 +10,7 @@ import { FreeShippingBar } from '@/features/cart/components/FreeShippingBar';
 import { CheckoutSteps } from '@/features/checkout/components/CheckoutSteps';
 import { useQuote } from '@/features/checkout/useQuote';
 import { useQuoteSelfHeal } from '@/features/checkout/useQuoteSelfHeal';
+import { RATE_UNAVAILABLE, RateUnavailableNotice } from '@/features/currency/RateNotices';
 import { codeMessage, errorMessage } from '@/shared/api/errorMessages';
 import { cx } from '@/shared/lib/cx';
 import { booksPhrase, copiesPhrase, formatMoney } from '@/shared/lib/format';
@@ -101,11 +102,15 @@ export default function CartPage() {
         <div className={styles.main}>
           {data && <FreeShippingBar quote={data} />}
 
-          {banner.map((problem) => (
-            <p key={problem.code} className={styles.problem} role="alert">
-              {codeMessage(problem.code)}
-            </p>
-          ))}
+          {banner.map((problem) =>
+            problem.code === RATE_UNAVAILABLE ? (
+              <RateUnavailableNotice key={problem.code} />
+            ) : (
+              <p key={problem.code} className={styles.problem} role="alert">
+                {codeMessage(problem.code)}
+              </p>
+            ),
+          )}
 
           {pathProblem && (
             <div className={styles.problem} role="alert">
@@ -140,7 +145,10 @@ export default function CartPage() {
           {path?.applied && (
             <p className={styles.pathApplied}>
               <Icon name="route" size={18} />{' '}
-              {t('pathApplied', { title: path.title, amount: formatMoney(path.amount) })}
+              {t('pathApplied', {
+                title: path.title,
+                amount: formatMoney(path.amount, quote.data?.currency ?? 'USD'),
+              })}
             </p>
           )}
 

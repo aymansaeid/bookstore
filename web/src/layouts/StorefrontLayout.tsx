@@ -39,6 +39,7 @@ export default function StorefrontLayout() {
       <TestModeBanner />
       <AnnouncementBar
         freeShippingThreshold={shipping.freeShippingThreshold}
+        currency={shipping.currency}
         countriesShippedTo={shipping.countries}
       />
       <SiteHeader />

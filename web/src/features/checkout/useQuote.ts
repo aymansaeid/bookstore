@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { useCartStore } from '@/features/cart/cartStore';
+import { useCurrency } from '@/features/currency/currency';
 import { useDebouncedValue } from '@/shared/lib/useDebouncedValue';
 
 import { checkoutApi } from './api';
@@ -23,6 +24,8 @@ export function useQuote(overrides: Partial<QuoteRequest> = {}) {
   const readingPathId = useCartStore((state) => state.readingPathId);
   const countryCode = useCartStore((state) => state.countryCode);
   const shippingMethod = useCartStore((state) => state.shippingMethod);
+  // Part of the request, so the key: ₺ and $ quotes are never mixed up.
+  const currency = useCurrency();
   const { savedAddressId = null } = overrides;
   const overrideCountry = overrides.countryCode;
 
@@ -35,6 +38,7 @@ export function useQuote(overrides: Partial<QuoteRequest> = {}) {
       shippingMethod,
       giftWrap,
       readingPathId,
+      currency,
     }),
     [
       lines,
@@ -45,6 +49,7 @@ export function useQuote(overrides: Partial<QuoteRequest> = {}) {
       shippingMethod,
       giftWrap,
       readingPathId,
+      currency,
     ],
   );
   const debounced = useDebouncedValue(request, 300);

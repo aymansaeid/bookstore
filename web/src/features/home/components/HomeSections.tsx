@@ -35,13 +35,13 @@ import styles from './HomeSections.module.css';
 /** Spec 5.1 §2: the publisher seal and three promises (only true ones). */
 export function PublisherStrip() {
   const { t } = useTranslation('home', { keyPrefix: 'strip' });
-  const { freeShippingThreshold, countries } = useShippingSummary();
+  const { freeShippingThreshold, currency, countries } = useShippingSummary();
   const perks: { icon: IconName; title: string; sub: string }[] = [
     freeShippingThreshold !== undefined
       ? {
           icon: 'truck',
           title: t('freeShippingTitle'),
-          sub: t('freeShippingSub', { amount: formatMoney(freeShippingThreshold) }),
+          sub: t('freeShippingSub', { amount: formatMoney(freeShippingThreshold, currency) }),
         }
       : { icon: 'truck', title: t('shippingTitle'), sub: t('shippingSub') },
     { icon: 'shield', title: t('originalTitle'), sub: t('originalSub') },

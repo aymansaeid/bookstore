@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 
-import { UI_LANGUAGE } from '@/app/locale';
 import { paths } from '@/app/paths';
 import { type EmailOnlyValues, emailOnlySchema, trimValue } from '@/features/auth/schemas';
 import { useSession } from '@/features/auth/session';
@@ -22,7 +21,8 @@ import { i18n } from '@/i18n';
 import { isApiError } from '@/shared/api/ApiError';
 import { errorMessage } from '@/shared/api/errorMessages';
 import { cx } from '@/shared/lib/cx';
-import { formatAmount, formatMoney, volumesLabel } from '@/shared/lib/format';
+import { formatMoney, volumesLabel } from '@/shared/lib/format';
+import { PriceText } from '@/shared/ui/Price/Price';
 import { Button } from '@/shared/ui/Button/Button';
 import { FormAlert, TextField } from '@/shared/ui/form/Field';
 import { Icon } from '@/shared/ui/Icon/Icon';
@@ -201,10 +201,8 @@ export function BookPurchase({ book }: { book: PublicBook }) {
     <div className={styles.purchase}>
       <div className={styles.priceRow}>
         <p className={styles.price}>
-          {/* English writes the sign first (₺2,400); Arabic and Turkish after. */}
-          {UI_LANGUAGE === 'en' && <small>₺</small>}
-          {formatAmount(book.price)}
-          {UI_LANGUAGE !== 'en' && <small>₺</small>}
+          {/* In the currency the API priced this book in: ₺ after, $ first. */}
+          <PriceText amount={book.price} currency={book.currency} />
         </p>
         {book.oldPrice !== null && (
           <s className={styles.old}>
@@ -213,7 +211,9 @@ export function BookPurchase({ book }: { book: PublicBook }) {
           </s>
         )}
         {savings > 0 && (
-          <span className={styles.save}>{t('save', { amount: formatMoney(savings) })}</span>
+          <span className={styles.save}>
+            {t('save', { amount: formatMoney(savings, book.currency) })}
+          </span>
         )}
       </div>
       {book.installmentsAllowed && <p className={styles.installments}>{t('installments')}</p>}
@@ -258,7 +258,9 @@ export function BookPurchase({ book }: { book: PublicBook }) {
           <Icon name="truck" />
           <span>
             {shipping.freeShippingThreshold !== undefined
-              ? t('freeShipping', { amount: formatMoney(shipping.freeShippingThreshold) })
+              ? t('freeShipping', {
+                  amount: formatMoney(shipping.freeShippingThreshold, shipping.currency),
+                })
               : t('shipping')}
           </span>
         </li>

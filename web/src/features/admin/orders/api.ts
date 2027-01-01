@@ -57,7 +57,12 @@ export interface AdminOrder {
   /** Coupon part only. */
   discountAmount: number;
   total: number;
+  /** The customer's currency, frozen with the order. */
   currency: string;
+  /** TRY per USD the order was priced at; null for dollar orders. */
+  exchangeRate: number | null;
+  /** The total in the store's base currency (USD). */
+  totalInBaseCurrency: number | null;
   appliedCouponCode: string | null;
   shippingCarrier: string | null;
   trackingNumber: string | null;

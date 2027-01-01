@@ -131,6 +131,7 @@
     "noPaymentYet": "Şimdi hiçbir ödeme yapmazsınız: siparişinizi gözden geçirip onaylarsınız.",
     "chooseMethod": "Bir ödeme yöntemi seçin",
     "totalChanged": "Sipariş tutarınız değişti. Yeni tutarı kontrol edip yeniden onaylayın.",
+    "totalChangedTo": "Tutar döviz kuruna göre güncellendi: {{amount}}. Kontrol edip yeniden onaylayın.",
     "phoneHint": "Siparişi onaylamak veya teslimatı ayarlamak için bu numaradan sizi ararız."
   },
   "legal": {
@@ -201,6 +202,7 @@
     "codHint": "Siparişi teslim alırken nakit ödersiniz; göndermeden önce onay için sizi ararız.",
     "unavailable": {
       "CountryNotSupported": "Kapıda ödeme yalnızca Türkiye içinde geçerlidir",
+      "CurrencyNotSupported": "Yalnızca lira ile ödemede geçerlidir",
       "OrderTotalTooHigh": "Kapıda ödeme bu tutar için kullanılamaz",
       "CountryRequired": "Önce teslimat adresini seçin",
       "Disabled": "Şu anda kullanılamıyor"

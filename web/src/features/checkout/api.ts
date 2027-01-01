@@ -13,9 +13,10 @@ import type {
   QuoteRequest,
 } from './types';
 
-type RawQuote = Omit<Quote, 'problems' | 'pathDiscountAmount'> & {
+type RawQuote = Omit<Quote, 'problems' | 'pathDiscountAmount' | 'exchangeRate'> & {
   problems?: unknown;
   pathDiscountAmount?: number;
+  exchangeRate?: number | null;
 };
 
 /**
@@ -53,6 +54,7 @@ export const checkoutApi = {
     return {
       ...raw,
       pathDiscountAmount: raw.pathDiscountAmount ?? 0,
+      exchangeRate: raw.exchangeRate ?? null,
       problems: normalizeProblems(raw.problems),
     };
   },
@@ -72,9 +74,18 @@ export const checkoutApi = {
     }),
 
   /** §5d: which payment methods this country and total can use. No token. */
-  paymentMethods: (countryCode: string | null, total: number | null, signal?: AbortSignal) =>
+  paymentMethods: (
+    countryCode: string | null,
+    total: number | null,
+    currency: string | null,
+    signal?: AbortSignal,
+  ) =>
     apiRequest<PaymentMethods>('/api/orders/payment-methods', {
-      query: { countryCode: countryCode ?? undefined, total: total ?? undefined },
+      query: {
+        countryCode: countryCode ?? undefined,
+        total: total ?? undefined,
+        currency: currency ?? undefined,
+      },
       signal,
     }),
 

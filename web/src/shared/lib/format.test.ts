@@ -12,10 +12,15 @@ import {
 } from '@/shared/lib/format';
 
 describe('format', () => {
-  it('formats money with Arabic digits and ₺', () => {
-    expect(formatMoney(2400)).toBe('٢٬٤٠٠\u00A0₺');
-    expect(formatMoney(1304.05)).toBe('١٬٣٠٤٫٠٥\u00A0₺');
+  it('formats lira as whole numbers with ₺ after, in Arabic digits', () => {
+    expect(formatMoney(2400, 'TRY')).toBe('٢٬٤٠٠\u00A0₺');
+    expect(formatMoney(1541, 'TRY')).toBe('١٬٥٤١\u00A0₺');
     expect(formatAmount(2400.0)).toBe('٢٬٤٠٠');
+  });
+
+  it('formats dollars with $ first and two decimals, kept left-to-right', () => {
+    expect(formatMoney(12.5, 'USD')).toBe('\u2066$١٢٫٥٠\u2069');
+    expect(formatMoney(1304, 'USD')).toBe('\u2066$١٬٣٠٤٫٠٠\u2069');
   });
 
   it('does not group years', () => {

@@ -17,6 +17,10 @@ const groupIban = (iban: string) =>
     .replace(/(.{4})/g, '$1 ')
     .trim();
 
+/** «1541» / «29.22»: what a banking app accepts in its amount field. */
+const plainAmount = (amount: number, currency: string) =>
+  amount.toFixed(currency === 'TRY' ? 0 : 2);
+
 function CopyButton({ text, label, done }: { text: string; label: string; done: string }) {
   const { t } = useTranslation('orders', { keyPrefix: 'payment' });
   return (
@@ -66,6 +70,8 @@ export function PaymentInstructionsCard({ payment }: { payment: PaymentInstructi
   if (payment.paymentMethod === 'BankTransfer' && payment.bankAccount) {
     const account = payment.bankAccount;
     const iban = account.iban.replace(/\s+/g, '');
+    // The account's currency picks the IBAN (₺ order → lira account, $ → dollar one).
+    const sendIn = account.currency === 'USD' ? 'USD' : payment.currency === 'USD' ? 'USD' : 'TRY';
     return (
       <section className={styles.card} aria-labelledby="transfer-title">
         <h2 id="transfer-title" className={styles.title}>
@@ -76,6 +82,16 @@ export function PaymentInstructionsCard({ payment }: { payment: PaymentInstructi
           <span>{t('amount')}</span>
           <b>{total}</b>
         </div>
+        <p className={styles.text}>
+          {sendIn === 'USD'
+            ? t('transferInUSD', { amount: total })
+            : t('transferInTRY', { amount: total })}
+        </p>
+        <CopyButton
+          text={plainAmount(payment.total, sendIn)}
+          label={t('copyAmount')}
+          done={t('amountCopied')}
+        />
 
         <dl className={styles.facts}>
           <div>

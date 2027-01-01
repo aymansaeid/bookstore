@@ -72,6 +72,8 @@ interface Slide {
   books: ShelfBook[];
   /** Free-shipping slide: no books, a truck on the road to the threshold. */
   threshold?: number;
+  /** The threshold's currency, from the same response. */
+  thresholdCurrency?: string;
 }
 
 const BUTTON: Record<Tone, ButtonVariant> = {
@@ -147,7 +149,7 @@ export function OffersCarousel() {
   const fresh = useCatalogSearch(FRESH);
   const deluxe = useCatalogSearch(DELUXE);
   const readingPaths = useReadingPaths();
-  const { freeShippingThreshold } = useShippingSummary();
+  const { freeShippingThreshold, currency: shippingCurrency } = useShippingSummary();
 
   const baseId = useId();
   const [index, setIndex] = useState(0);
@@ -301,7 +303,7 @@ export function OffersCarousel() {
   }
 
   if (freeShippingThreshold !== undefined) {
-    const amount = formatMoney(freeShippingThreshold);
+    const amount = formatMoney(freeShippingThreshold, shippingCurrency);
     slides.push({
       id: 'shipping',
       tone: 'green',
@@ -314,6 +316,7 @@ export function OffersCarousel() {
       to: searchHref({ sort: 'Bestselling' }),
       books: [],
       threshold: freeShippingThreshold,
+      thresholdCurrency: shippingCurrency,
     });
   }
 
@@ -549,7 +552,10 @@ function SlidePanel({ slide, active, id, labelledBy, position }: SlidePanelProps
           </span>
         )}
         {slide.threshold !== undefined ? (
-          <ShippingRoad amount={formatMoney(slide.threshold)} label={t('shipping.road')} />
+          <ShippingRoad
+            amount={formatMoney(slide.threshold, slide.thresholdCurrency ?? 'USD')}
+            label={t('shipping.road')}
+          />
         ) : (
           <ul className={styles.shelf}>
             {slide.books.map((book) => (
@@ -569,9 +575,9 @@ function SlidePanel({ slide, active, id, labelledBy, position }: SlidePanelProps
                   <span className="sr-only">{book.title}</span>
                   {book.price !== undefined && (
                     <span className={styles.price}>
-                      <strong>{formatMoney(book.price, book.currency)}</strong>
+                      <strong>{formatMoney(book.price, book.currency ?? 'USD')}</strong>
                       {book.oldPrice != null && book.oldPrice > book.price && (
-                        <s>{formatMoney(book.oldPrice, book.currency)}</s>
+                        <s>{formatMoney(book.oldPrice, book.currency ?? 'USD')}</s>
                       )}
                     </span>
                   )}

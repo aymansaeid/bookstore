@@ -15,6 +15,7 @@ import {
   writeFilters,
 } from '@/features/catalog/searchParams';
 import type { CatalogFacets, CatalogSearchParams, CatalogSort } from '@/features/catalog/types';
+import { getCurrency } from '@/shared/api/currency';
 import { badgeLabel, levelLabel } from '@/shared/api/enums';
 import { cx } from '@/shared/lib/cx';
 import { formatCount, formatMoney, resultsPhrase } from '@/shared/lib/format';
@@ -77,8 +78,10 @@ function chipsFor(
     });
   }
   if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
-    const low = filters.minPrice !== undefined ? formatMoney(filters.minPrice) : '…';
-    const high = filters.maxPrice !== undefined ? formatMoney(filters.maxPrice) : '…';
+    // In the currency the facets came in: the same one the filter was sent in.
+    const currency = facets?.currency ?? getCurrency() ?? 'USD';
+    const low = filters.minPrice !== undefined ? formatMoney(filters.minPrice, currency) : '…';
+    const high = filters.maxPrice !== undefined ? formatMoney(filters.maxPrice, currency) : '…';
     chips.push({
       key: 'price',
       label: `${low} – ${high}`,

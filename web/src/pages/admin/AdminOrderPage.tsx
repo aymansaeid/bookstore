@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { paths } from '@/app/paths';
 import styles from '@/features/admin/components/admin.module.css';
 import { AdminPageHeader } from '@/features/admin/components/AdminPageHeader';
+import { formatRate, formatUsd } from '@/features/admin/currency/api';
 import type { AdminOrder } from '@/features/admin/orders/api';
 import { OrderActions } from '@/features/admin/orders/components/OrderActions';
 import { OrderDocuments } from '@/features/admin/orders/components/OrderDocuments';
@@ -67,6 +68,20 @@ function Totals({ order }: { order: AdminOrder }) {
         <dt>الإجمالي</dt>
         <dd>{money(order.total)}</dd>
       </div>
+      {order.currency !== 'USD' && order.exchangeRate !== null && (
+        <div className={page.rate}>
+          <dt>سعر الصرف</dt>
+          <dd>
+            <span dir="ltr">{formatRate(order.exchangeRate)}</span>
+            {order.totalInBaseCurrency !== null && (
+              <>
+                {' '}
+                — يعادل <span dir="ltr">{formatUsd(order.totalInBaseCurrency)}</span>
+              </>
+            )}
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }

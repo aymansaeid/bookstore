@@ -1,7 +1,9 @@
 import { env } from '@/app/env';
 
-import { ApiError } from './ApiError';
 import { UI_LANGUAGE } from '@/app/locale';
+
+import { ApiError } from './ApiError';
+import { CURRENCY_HEADER, getCurrency } from './currency';
 
 type QueryValue = string | number | boolean | readonly (string | number)[] | null | undefined;
 
@@ -54,7 +56,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     'Accept-Language': UI_LANGUAGE,
     ...options.headers,
   });
-    if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  // Prices come back in the visitor's currency (₺ or $); the API converts, never the site.
+  const currency = getCurrency();
+  if (currency && !headers.has(CURRENCY_HEADER)) headers.set(CURRENCY_HEADER, currency);
 
   const init: RequestInit = {
     method,

@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import form from '@/features/admin/books/components/BookEditor.module.css';
+import { liraHint, useAdminCurrency } from '@/features/admin/currency/api';
 import { serverFieldErrors } from '@/shared/api/formErrors';
 import { Button } from '@/shared/ui/Button/Button';
 import { TextField } from '@/shared/ui/form/Field';
@@ -33,6 +34,8 @@ export function ZoneForm({ zone, taken, onSaved }: ZoneFormProps) {
     defaultValues: zoneValues(zone),
     mode: 'onTouched',
   });
+  const flatRate = useWatch({ control, name: 'flatRate' });
+  const rate = useAdminCurrency().data?.effectiveRate;
 
   const save = useZoneMutation(
     (values: ZoneValues) =>
@@ -72,8 +75,8 @@ export function ZoneForm({ zone, taken, onSaved }: ZoneFormProps) {
           {...register('name')}
         />
         <TextField
-          label="سعر الشحن العادي (₺)"
-          hint="٠ = شحن مجاني دائماً."
+          label="سعر الشحن العادي ($)"
+          hint={[liraHint(flatRate, rate), '٠ = شحن مجاني دائماً.'].filter(Boolean).join(' · ')}
           dir="ltr"
           inputMode="decimal"
           error={errors.flatRate?.message ?? server.flatRate}

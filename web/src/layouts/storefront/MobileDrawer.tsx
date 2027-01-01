@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router';
 
 import type { NavId } from '@/app/navigation';
 import { paths } from '@/app/paths';
+import { CurrencySwitcher } from '@/features/currency/CurrencySwitcher';
 import { logout, useSession } from '@/features/auth/session';
 import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui/Icon/Icon';
@@ -92,11 +93,7 @@ export function MobileDrawer({ dialogRef, active }: MobileDrawerProps) {
 </ul>
 
       <LanguageSwitcher variant="inline" className={styles.languages} />
-      <p className={styles.meta}>
-        <span lang="en" dir="ltr">
-          TRY ₺
-        </span>
-      </p>
+      <CurrencySwitcher variant="inline" className={styles.currency} />
     </dialog>
   );
 }

@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { UI_LANGUAGE } from '@/app/locale';
 import { paths } from '@/app/paths';
 import { addToCartWithFeedback } from '@/features/catalog/addToCart';
 import type { BookCardData } from '@/features/catalog/types';
@@ -13,6 +12,7 @@ import {
   formatPercent,
   volumesLabel,
 } from '@/shared/lib/format';
+import { PriceText } from '@/shared/ui/Price/Price';
 import { Icon } from '@/shared/ui/Icon/Icon';
 import { OriginalTitle } from '@/shared/ui/OriginalTitle/OriginalTitle';
 import { Spark } from '@/shared/ui/Spark/Spark';
@@ -102,26 +102,11 @@ export function ProductCard({
               </p>
             )}
             <p className={styles.price}>
-              {book.currency === 'TRY' ? (
-                // English writes the sign first (₺2,400); Arabic and Turkish after.
-                UI_LANGUAGE === 'en' ? (
-                  <>
-                    <small>₺</small>
-                    {formatAmount(book.price)}
-                  </>
-                ) : (
-                  <>
-                    {formatAmount(book.price)}
-                    <small>₺</small>
-                  </>
-                )
-              ) : (
-                formatMoney(book.price, book.currency)
-              )}
+              <PriceText amount={book.price} currency={book.currency} />
               {book.oldPrice !== null && (
                 <s className={styles.old}>
                   <span className="sr-only">{t('insteadOf')}</span>
-                  {formatAmount(book.oldPrice)}
+                  {formatMoney(book.oldPrice, book.currency)}
                 </s>
               )}
             </p>

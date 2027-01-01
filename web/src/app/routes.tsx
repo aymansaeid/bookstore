@@ -165,6 +165,7 @@ const adminRoutes: RouteObject[] = [
   },
   { path: 'coupons', lazy: lazyComponent(() => import('@/pages/admin/AdminCouponsPage')) },
   { path: 'shipping', lazy: lazyComponent(() => import('@/pages/admin/AdminShippingPage')) },
+  { path: 'currency', lazy: lazyComponent(() => import('@/pages/admin/AdminCurrencyPage')) },
   { path: 'reviews', lazy: lazyComponent(() => import('@/pages/admin/AdminReviewsPage')) },
   { path: 'customers', lazy: lazyComponent(() => import('@/pages/admin/AdminCustomersPage')) },
   { path: 'customers/:id', lazy: lazyComponent(() => import('@/pages/admin/AdminCustomerPage')) },

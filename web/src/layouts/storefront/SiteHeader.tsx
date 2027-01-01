@@ -5,6 +5,7 @@ import { Link, useLocation } from 'react-router';
 
 import { activeNavId } from '@/app/navigation';
 import { paths } from '@/app/paths';
+import { CurrencySwitcher } from '@/features/currency/CurrencySwitcher';
 import { meKeys } from '@/features/account/queries';
 import { cx } from '@/shared/lib/cx';
 import { formatCount } from '@/shared/lib/format';
@@ -90,6 +91,7 @@ export function SiteHeader() {
             <Icon name="cart" />
             <CountBadge count={counts.cart} />
           </Link>
+          <CurrencySwitcher className={styles.desktopOnly} />
           <LanguageSwitcher variant="menu" className={styles.desktopOnly} />
           <AccountPill />
         </div>

@@ -40,8 +40,7 @@ const checkoutBase = z.object({
     .string()
     .trim()
     .max(GIFT_MESSAGE_MAX, {
-      error: () =>
-        i18n.t('form.giftTooLong', { ns: 'checkout', n: formatCount(GIFT_MESSAGE_MAX) }),
+      error: () => i18n.t('form.giftTooLong', { ns: 'checkout', n: formatCount(GIFT_MESSAGE_MAX) }),
     }),
 });
 

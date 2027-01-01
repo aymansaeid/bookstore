@@ -38,6 +38,8 @@ export function useShippingSummary() {
   const home = data?.find((rate) => rate.countryCode === STORE_COUNTRY);
   return {
     freeShippingThreshold: home?.freeShippingThreshold ?? undefined,
+    /** The threshold's currency, as the API sent it (the visitor's, or USD without a rate). */
+    currency: home?.currency ?? 'USD',
     countries: data && data.length > 0 ? data.length : undefined,
   };
 }

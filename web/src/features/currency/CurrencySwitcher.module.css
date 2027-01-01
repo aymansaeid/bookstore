@@ -1,0 +1,48 @@
+/* «₺ | $»: two small buttons, 44px tall, one control. */
+.switcher {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-pill);
+  background: var(--card);
+}
+
+.option {
+  display: grid;
+  place-items: center;
+  min-inline-size: 38px;
+  min-block-size: 38px;
+  padding-inline: 8px;
+  border-radius: var(--r-pill);
+  color: var(--ink3);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.option:hover {
+  color: var(--ink);
+}
+
+.on,
+.on:hover {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* The phone menu: full-size targets. */
+.inline .option {
+  min-inline-size: 56px;
+  min-block-size: 44px;
+}
+
+/* Touch screens: the header's buttons grow to 44px too (spec §8). */
+@media (pointer: coarse) {
+  .header .option {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

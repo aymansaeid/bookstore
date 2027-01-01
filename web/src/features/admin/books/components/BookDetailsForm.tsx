@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 
+import { liraHint, useAdminCurrency } from '@/features/admin/currency/api';
 import { useSaveShortcut } from '@/features/admin/lib/useSaveShortcut';
 import { formatLabel } from '@/shared/api/enums';
 import { serverFieldErrors } from '@/shared/api/formErrors';
@@ -42,6 +43,7 @@ export function BookDetailsForm({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isDirty },
   } = useForm<BookDetailsValues>({
     resolver: zodResolver(bookDetailsSchema),
@@ -51,6 +53,9 @@ export function BookDetailsForm({
   const server = serverFieldErrors(error);
   const fieldError = (name: keyof BookDetailsValues) => errors[name]?.message ?? server[name];
   const creating = mode === 'create';
+  // Prices are kept in dollars; lira customers see them at the day's rate.
+  const price = useWatch({ control, name: 'price' });
+  const rate = useAdminCurrency().data?.effectiveRate;
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -145,7 +150,8 @@ export function BookDetailsForm({
 
       <div className={styles.grid3}>
         <TextField
-          label="السعر (₺)"
+          label="السعر ($)"
+          hint={liraHint(price, rate)}
           dir="ltr"
           inputMode="decimal"
           error={fieldError('price')}

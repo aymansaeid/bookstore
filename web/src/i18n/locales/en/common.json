@@ -3,6 +3,14 @@
   "loading": "Loading…",
   "skipToContent": "Skip to content",
   "withCount": "{{label}} ({{n}})",
+  "currency": {
+    "label": "Currency",
+    "TRY": "Turkish lira",
+    "USD": "US dollar",
+    "rateUnavailable": "Paying in lira isn't available right now. Switch to dollars.",
+    "switchToUsd": "Switch to dollars",
+    "rateLine": "Lira prices at today's exchange rate:"
+  },
   "language": {
     "label": "Language",
     "current": "Current language"
@@ -18,7 +26,7 @@
   },
   "announcement": {
     "shippingFast": "Fast shipping across Turkey",
-    "shippingFree": "Free shipping in Turkey over ₺{{amount}}",
+    "shippingFree": "Free shipping in Turkey over {{amount}}",
     "worldwide": "Worldwide delivery",
     "countries_one": "Delivery to {{n}} country",
     "countries_other": "Delivery to {{n}} countries",
@@ -282,6 +290,10 @@
     },
     "Library": { "NotInLibrary": "This book isn't in your library." },
     "Book": { "NotFound": "We couldn't find this book." },
+    "Currency": {
+      "RateUnavailable": "Paying in lira isn't available right now. Switch to dollars.",
+      "Unsupported": "This currency isn't supported."
+    },
     "ReadingPath": { "NotFound": "We couldn't find this path. Please refresh the page." }
   },
   "errorStatus": {

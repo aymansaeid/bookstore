@@ -54,6 +54,7 @@ export const ADMIN_NAV: readonly { title: string; items: AdminNavItem[] }[] = [
     title: 'النظام',
     items: [
       { label: 'الشحن', to: paths.admin.shipping, icon: 'truck' },
+      { label: 'سعر الصرف', to: paths.admin.currency, icon: 'cash' },
       { label: 'الصفحات القانونية', to: paths.admin.legal, icon: 'shield' },
       { label: 'التقارير', to: paths.admin.reports, icon: 'arrow' },
       { label: 'سجل التدقيق', to: paths.admin.auditLog, icon: 'eye' },

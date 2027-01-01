@@ -8,6 +8,7 @@ import { accountApi, MAX_INTERESTS, type ReadingProfileUpdate } from '@/features
 import { updateSessionCustomer, useSession } from '@/features/auth/session';
 import type { Customer } from '@/features/auth/types';
 import { useCategories } from '@/features/catalog/queries';
+import { useCurrency } from '@/features/currency/currency';
 import { levelLabel, type ReaderLevel } from '@/shared/api/enums';
 import { errorMessage } from '@/shared/api/errorMessages';
 import { cx } from '@/shared/lib/cx';
@@ -18,8 +19,11 @@ import { toast } from '@/shared/ui/toast/toastStore';
 import styles from './Panels.module.css';
 
 const LEVELS: ReaderLevel[] = ['Beginner', 'Intermediate', 'Specialist'];
-const BUDGET_MAX = 20_000;
-const BUDGET_STEP = 250;
+/** The budget is read in the currency the reader browses in (Efendi quotes it back in it). */
+const BUDGET_SCALE = {
+  TRY: { max: 20_000, step: 250 },
+  USD: { max: 500, step: 5 },
+} as const;
 
 const sameIds = (a: readonly number[], b: readonly number[]) =>
   a.length === b.length && a.every((id) => b.includes(id));
@@ -29,6 +33,8 @@ function ProfileForm({ customer }: { customer: Customer }) {
   const queryClient = useQueryClient();
   const categories = useCategories();
   const [level, setLevel] = useState<ReaderLevel | null>(customer.readingLevel);
+  const currency = useCurrency() ?? 'TRY';
+  const scale = BUDGET_SCALE[currency];
   const [budget, setBudget] = useState<number | null>(customer.monthlyBudget);
   const [interests, setInterests] = useState<number[]>(customer.interestCategoryIds);
 
@@ -87,17 +93,17 @@ function ProfileForm({ customer }: { customer: Customer }) {
           className={styles.range}
           type="range"
           min={0}
-          max={BUDGET_MAX}
-          step={BUDGET_STEP}
-          value={Math.min(budget ?? 0, BUDGET_MAX)}
-          aria-valuetext={budget ? formatMoney(budget) : t('budgetNone')}
+          max={scale.max}
+          step={scale.step}
+          value={Math.min(budget ?? 0, scale.max)}
+          aria-valuetext={budget ? formatMoney(budget, currency) : t('budgetNone')}
           onChange={(event) => {
             const value = Number(event.target.value);
             setBudget(value === 0 ? null : value);
           }}
         />
         <p className={styles.budget}>
-          {budget ? t('budgetUpTo', { amount: formatMoney(budget) }) : t('budgetNone')}
+          {budget ? t('budgetUpTo', { amount: formatMoney(budget, currency) }) : t('budgetNone')}
         </p>
       </div>
 

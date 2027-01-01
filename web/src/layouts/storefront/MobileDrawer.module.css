@@ -91,3 +91,10 @@
 .languages + .meta {
   margin-block-start: 0;
 }
+
+/* «₺ | $» under the languages. */
+.currency {
+  align-self: flex-start;
+  margin-block-start: 12px;
+}
+

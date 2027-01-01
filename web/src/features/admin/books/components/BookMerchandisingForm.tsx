@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { liraHint, useAdminCurrency } from '@/features/admin/currency/api';
 import { badgeLabel, type BookBadge, levelLabel, type ReaderLevel } from '@/shared/api/enums';
 import { formatCount, formatMoney } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button/Button';
@@ -26,6 +27,7 @@ export function BookMerchandisingForm({ book }: { book: AdminBook }) {
   const [highlights, setHighlights] = useState<string[]>(book.highlights);
   const [draft, setDraft] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const rate = useAdminCurrency().data?.effectiveRate;
 
   const save = useBookMutation(
     book.id,
@@ -77,8 +79,13 @@ export function BookMerchandisingForm({ book }: { book: AdminBook }) {
 
       <div className={styles.grid}>
         <TextField
-          label="السعر قبل الخصم (اختياري)"
-          hint={`السعر الحالي ${formatMoney(book.price, book.currency)}. يظهر القديم مشطوباً مع «وفّر».`}
+          label="السعر قبل الخصم ($) (اختياري)"
+          hint={[
+            liraHint(oldPrice, rate),
+            `السعر الحالي ${formatMoney(book.price, book.currency)}. يظهر القديم مشطوباً مع «وفّر».`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           dir="ltr"
           inputMode="decimal"
           value={oldPrice}

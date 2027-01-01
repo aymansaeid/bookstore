@@ -3,6 +3,14 @@
   "loading": "Yükleniyor…",
   "skipToContent": "İçeriğe geç",
   "withCount": "{{label}} ({{n}})",
+  "currency": {
+    "label": "Para birimi",
+    "TRY": "Türk lirası",
+    "USD": "ABD doları",
+    "rateUnavailable": "Lira ile ödeme şu an geçici olarak kullanılamıyor, dolara geçin.",
+    "switchToUsd": "Dolara geç",
+    "rateLine": "Lira fiyatları bugünkü döviz kuruna göre:"
+  },
   "language": {
     "label": "Dil",
     "current": "Geçerli dil"
@@ -18,7 +26,7 @@
   },
   "announcement": {
     "shippingFast": "Türkiye içi hızlı kargo",
-    "shippingFree": "Türkiye içi {{amount}} ₺ üzeri ücretsiz kargo",
+    "shippingFree": "Türkiye içi {{amount}} üzeri ücretsiz kargo",
     "worldwide": "Dünyanın her yerine teslimat",
     "countries_one": "{{n}} ülkeye teslimat",
     "countries_other": "{{n}} ülkeye teslimat",
@@ -280,6 +288,10 @@
     "StockNotification": { "AlreadyInStock": "Kitap artık stokta; sepetinize ekleyebilirsiniz." },
     "Library": { "NotInLibrary": "Bu kitap kitaplığınızda değil." },
     "Book": { "NotFound": "Bu kitabı bulamadık." },
+    "Currency": {
+      "RateUnavailable": "Lira ile ödeme şu an geçici olarak kullanılamıyor, dolara geçin.",
+      "Unsupported": "Bu para birimi desteklenmiyor."
+    },
     "ReadingPath": { "NotFound": "Bu yolu bulamadık. Lütfen sayfayı yenileyin." }
   },
   "errorStatus": {

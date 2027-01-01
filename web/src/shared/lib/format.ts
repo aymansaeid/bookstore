@@ -44,17 +44,41 @@ export const formatYear = (year: number): string => arabicPlain.format(year);
 /** "٢٬٤٠٠" or "١٬٣٠٤٫٠٥". Decimals only when they aren't zero. */
 export const formatAmount = (amount: number): string => arabicAmount.format(amount);
 
+const lira = new Intl.NumberFormat(UI_LOCALE, { maximumFractionDigits: 0 });
+const dollars = new Intl.NumberFormat(UI_LOCALE, {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+/** Keeps «$12.50» in that order inside Arabic text. */
+const LTR_ISOLATE = '\u2066';
+const POP_ISOLATE = '\u2069';
+
 /**
-- "٢٬٤٠٠ ₺". The store currency is TRY; anything else falls back to Intl's
-- own currency display so a wrong symbol is never shown.
+ * A price exactly as the API sent it, in the `currency` that came with it
+ * (never the visitor's choice: without a rate the API answers in dollars).
+ * TRY: whole lira, sign after, «١٬٥٤١ ₺». USD: sign first, two decimals,
+ * «$12.50». Anything else: Intl's own display, so a wrong sign never shows.
  */
-export function formatMoney(amount: number, currency = 'TRY'): string {
+export function formatMoney(amount: number, currency: string): string {
+  const parts = moneyParts(amount, currency);
+  return parts.before ? `${LTR_ISOLATE}${parts.sign}${parts.number}${POP_ISOLATE}` : parts.text;
+}
+
+/** The number and the sign apart, for large prices with a smaller sign. */
+export function moneyParts(
+  amount: number,
+  currency: string,
+): { number: string; sign: string; before: boolean; text: string } {
   if (currency === 'TRY') {
-    return UI_LANGUAGE === 'en'
-      ? `₺${arabicAmount.format(amount)}`
-      : `${arabicAmount.format(amount)}${NBSP}₺`;
+    const number = lira.format(amount);
+    return { number, sign: '₺', before: false, text: `${number}${NBSP}₺` };
   }
-  return new Intl.NumberFormat(UI_LOCALE, { style: 'currency', currency }).format(amount);
+  if (currency === 'USD') {
+    const number = dollars.format(amount);
+    return { number, sign: '$', before: true, text: `$${number}` };
+  }
+  const text = new Intl.NumberFormat(UI_LOCALE, { style: 'currency', currency }).format(amount);
+  return { number: text, sign: '', before: false, text };
 }
 
 /** 15 → "١٥٪" / "15%" / "%15". */

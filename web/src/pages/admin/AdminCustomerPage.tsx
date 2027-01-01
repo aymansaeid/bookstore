@@ -14,6 +14,7 @@ import { levelLabel, orderStatusInfo, tierLabel } from '@/shared/api/enums';
 import { errorMessage } from '@/shared/api/errorMessages';
 import {
   countryName,
+  formatAmount,
   formatCount,
   formatDate,
   formatDateTime,
@@ -185,7 +186,8 @@ function ReaderProfile({ customer }: { customer: AdminCustomer }) {
         </div>
         <div>
           <dt>الميزانية الشهرية</dt>
-          <dd>{monthlyBudget === null ? '—' : formatMoney(monthlyBudget)}</dd>
+          {/* A plain number, in whichever currency the customer browses in. */}
+          <dd>{monthlyBudget === null ? '—' : formatAmount(monthlyBudget)}</dd>
         </div>
         <div>
           <dt>الاهتمامات</dt>

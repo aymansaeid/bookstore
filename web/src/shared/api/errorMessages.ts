@@ -22,6 +22,12 @@ const ADMIN_MESSAGES: Readonly<Record<string, string>> = {
   'MachineTranslation.DraftNotReady': 'هذه المسودة ليست جاهزة للتطبيق.',
   'MachineTranslation.DraftClosed': 'طُبّقت هذه المسودة أو تُجوهلت من قبل.',
   'MachineTranslation.SourceChanged': 'تغيّر النص العربي بعد الترجمة.',
+  'Currency.RateRejected':
+    'رُفض السعر الجديد من البنك لأنه يختلف كثيراً عن السابق. راجعه، وثبّت سعراً يدوياً إن لزم.',
+  'Currency.SourceUnavailable':
+    'تعذّر الوصول إلى البنك المركزي الآن. يبقى السعر الحالي، حاول بعد قليل.',
+  'Currency.InvalidMargin': 'الهامش بين ٠ و٢٠٪.',
+  'Currency.InvalidRate': 'أدخل سعراً صحيحاً أكبر من صفر.',
   'Order.TransferAmountShort': 'المبلغ الواصل أقل من إجمالي الطلب.',
   'Order.NoPaymentReference':
     'لا يوجد مرجع دفع لهذا الطلب، فلا يمكن استرداده تلقائياً. استرده يدوياً من مزوّد الدفع.',

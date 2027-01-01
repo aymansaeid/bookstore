@@ -8,7 +8,7 @@ import {
 } from '@/features/catalog/searchParams';
 import type { CatalogFacets, CatalogSearchParams } from '@/features/catalog/types';
 import { levelLabel, type ReaderLevel } from '@/shared/api/enums';
-import { formatAmount, formatCount, formatMoney } from '@/shared/lib/format';
+import { formatCount, formatMoney } from '@/shared/lib/format';
 import { Checkbox } from '@/shared/ui/form/Field';
 
 import styles from './FilterPanel.module.css';
@@ -33,11 +33,14 @@ function Count({ value }: { value: number }) {
 function PriceRange({
   min,
   max,
+  currency,
   value,
   onCommit,
 }: {
   min: number;
   max: number;
+  /** The facets' currency: the range, the labels and the filter all use it. */
+  currency: string;
   value: [number | undefined, number | undefined];
   onCommit: (low: number | undefined, high: number | undefined) => void;
 }) {
@@ -75,7 +78,7 @@ function PriceRange({
           step={step}
           value={low}
           aria-label={t('minPrice')}
-          aria-valuetext={t('lira', { amount: formatAmount(low) })}
+          aria-valuetext={formatMoney(low, currency)}
           onChange={(event) => {
             setLow(Math.min(Number(event.target.value), high));
           }}
@@ -88,7 +91,7 @@ function PriceRange({
           step={step}
           value={high}
           aria-label={t('maxPrice')}
-          aria-valuetext={t('lira', { amount: formatAmount(high) })}
+          aria-valuetext={formatMoney(high, currency)}
           onChange={(event) => {
             setHigh(Math.max(Number(event.target.value), low));
           }}
@@ -96,8 +99,8 @@ function PriceRange({
         />
       </div>
       <p className={styles.prices}>
-        <span>{formatMoney(low)}</span>
-        <span>{formatMoney(high)}</span>
+        <span>{formatMoney(low, currency)}</span>
+        <span>{formatMoney(high, currency)}</span>
       </p>
     </div>
   );
@@ -246,9 +249,10 @@ export function FilterPanel({ filters, facets, onChange, hide = {} }: FilterPane
         <fieldset className={styles.group}>
           <legend className={styles.legend}>{t('panel.price')}</legend>
           <PriceRange
-            key={`${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}-${priceMin}-${priceMax}`}
+            key={`${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}-${priceMin}-${priceMax}-${facets?.currency ?? ''}`}
             min={priceMin}
             max={priceMax}
+            currency={facets?.currency ?? 'USD'}
             value={[filters.minPrice, filters.maxPrice]}
             onCommit={(low, high) => {
               onChange({ minPrice: low, maxPrice: high });

@@ -121,6 +121,8 @@ export interface CatalogFacets {
   minPrice: number | null;
   maxPrice: number | null;
   inStockCount: number;
+  /** minPrice / maxPrice are in this currency; filters are sent in it too. */
+  currency: string;
 }
 
 export interface CatalogSearchResult {

@@ -131,6 +131,7 @@
     "noPaymentYet": "You pay nothing now: you review your order, then confirm it.",
     "chooseMethod": "Choose a payment method",
     "totalChanged": "Your order total has changed. Check the new total, then confirm again.",
+    "totalChangedTo": "The amount was updated to today's exchange rate: {{amount}}. Check it, then confirm again.",
     "phoneHint": "We call you on this number to confirm the order or arrange delivery."
   },
   "legal": {
@@ -201,6 +202,7 @@
     "codHint": "Pay in cash when your order arrives. We'll call you to confirm it before shipping.",
     "unavailable": {
       "CountryNotSupported": "Cash on delivery is only available in Türkiye",
+      "CurrencyNotSupported": "Only available when paying in lira",
       "OrderTotalTooHigh": "Cash on delivery isn't available for this amount",
       "CountryRequired": "Choose a delivery address first",
       "Disabled": "Not available right now"

@@ -3,6 +3,14 @@
   "loading": "جارٍ التحميل…",
   "skipToContent": "تخطَّ إلى المحتوى",
   "withCount": "{{label}} ({{n}})",
+  "currency": {
+    "label": "العملة",
+    "TRY": "الليرة التركية",
+    "USD": "الدولار الأمريكي",
+    "rateUnavailable": "الدفع بالليرة غير متاح مؤقتاً، بدّل للدولار.",
+    "switchToUsd": "بدّل للدولار",
+    "rateLine": "الأسعار بالليرة حسب سعر صرف اليوم:"
+  },
   "language": {
     "label": "اللغة",
     "current": "اللغة الحالية"
@@ -18,7 +26,7 @@
   },
   "announcement": {
     "shippingFast": "شحن سريع داخل تركيا",
-    "shippingFree": "شحن مجاني فوق {{amount}} ₺ داخل تركيا",
+    "shippingFree": "شحن مجاني فوق {{amount}} داخل تركيا",
     "worldwide": "توصيل إلى دول العالم",
     "countries_zero": "توصيل إلى دول العالم",
     "countries_one": "توصيل إلى دولة واحدة",
@@ -339,6 +347,10 @@
     "StockNotification": { "AlreadyInStock": "الكتاب متوفر الآن، يمكنك إضافته إلى السلة." },
     "Library": { "NotInLibrary": "هذا الكتاب ليس في مكتبتك." },
     "Book": { "NotFound": "لم نعثر على هذا الكتاب." },
+    "Currency": {
+      "RateUnavailable": "الدفع بالليرة غير متاح مؤقتاً، بدّل للدولار.",
+      "Unsupported": "هذه العملة غير مدعومة."
+    },
     "ReadingPath": { "NotFound": "لم نعثر على هذا المسار. حدّث الصفحة." }
   },
   "errorStatus": {

@@ -73,7 +73,7 @@ function ConfirmTransferAction({ order }: { order: AdminOrder }) {
         بعد أن ترى المبلغ في حساب البنك: يصبح الطلب «قيد التجهيز» ويصل العميلَ تأكيد الطلب.
       </p>
       <TextField
-        label={`المبلغ الواصل (الإجمالي ${formatMoney(order.total, order.currency)})`}
+        label={`المبلغ الواصل ${order.currency === 'USD' ? 'بالدولار' : 'بالليرة'} (الإجمالي ${formatMoney(order.total, order.currency)})`}
         dir="ltr"
         inputMode="decimal"
         autoComplete="off"

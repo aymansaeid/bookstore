@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 
 import form from '@/features/admin/books/components/BookEditor.module.css';
+import { liraHint, useAdminCurrency } from '@/features/admin/currency/api';
 import { serverFieldErrors } from '@/shared/api/formErrors';
 import { formatCount, formatMoney } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/Button/Button';
@@ -37,6 +38,10 @@ export function DeliveryForm({ zone }: { zone: AdminShippingZone }) {
     mode: 'onTouched',
   });
   const options = useFieldArray({ control, name: 'options' });
+  // Amounts are in dollars: each shows what a lira customer pays at today's rate.
+  const threshold = useWatch({ control, name: 'freeShippingThreshold' });
+  const watchedOptions = useWatch({ control, name: 'options' });
+  const rate = useAdminCurrency().data?.effectiveRate;
 
   const save = useZoneMutation(
     (values: DeliveryValues) => adminShippingApi.setDelivery(zone.id, deliveryInput(values)),
@@ -87,8 +92,13 @@ export function DeliveryForm({ zone }: { zone: AdminShippingZone }) {
           />
         </div>
         <TextField
-          label="شحن مجاني فوق (₺، اختياري)"
-          hint="إذا بلغ مجموع الكتب بعد الخصم هذا المبلغ صار الشحن العادي مجانياً. اتركه فارغاً لإيقافه."
+          label="شحن مجاني فوق ($، اختياري)"
+          hint={[
+            liraHint(threshold, rate),
+            'إذا بلغ مجموع الكتب بعد الخصم هذا المبلغ صار الشحن العادي مجانياً. اتركه فارغاً لإيقافه.',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           dir="ltr"
           inputMode="decimal"
           error={fieldError('freeShippingThreshold')}
@@ -143,7 +153,8 @@ export function DeliveryForm({ zone }: { zone: AdminShippingZone }) {
                   {...register(`options.${index}.code`)}
                 />
                 <TextField
-                  label="السعر (₺)"
+                  label="السعر ($)"
+                  hint={liraHint(watchedOptions[index]?.price, rate)}
                   dir="ltr"
                   inputMode="decimal"
                   error={optionError(index, 'price')}

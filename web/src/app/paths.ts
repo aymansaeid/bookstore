@@ -84,6 +84,7 @@ export const paths = {
     readingPath: (id: number) => `/admin/reading-paths/${seg(id)}`,
     coupons: '/admin/coupons',
     shipping: '/admin/shipping',
+    currency: '/admin/currency',
     reviews: '/admin/reviews',
     customers: '/admin/customers',
     customer: (id: number) => `/admin/customers/${seg(id)}`,
