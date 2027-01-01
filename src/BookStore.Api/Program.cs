@@ -44,6 +44,8 @@ try
         .Validate(o => !o.Pickup.Enabled
                || (!string.IsNullOrWhiteSpace(o.Pickup.AddressLine1) && !string.IsNullOrWhiteSpace(o.Pickup.PostalCode)),
     "Store:Pickup is enabled but has no address.")
+        // Prices are kept in dollars; lira orders record TRY per USD.
+        .Validate(o => o.Currency == "USD", "Store:Currency must be USD (prices are kept in dollars).")
         .ValidateOnStart();
 
     builder.Services.Configure<ReviewOptions>(builder.Configuration.GetSection(ReviewOptions.SectionName));

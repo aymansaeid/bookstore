@@ -40,7 +40,7 @@ public sealed class LegalController(ISender sender) : ControllerBase
 
         var quote = new QuoteCheckoutQuery(
             r.Quote.Lines, r.Quote.CountryCode, r.Quote.SavedAddressId, r.Quote.CouponCode,
-            r.Quote.ShippingMethod, r.Quote.GiftWrap, customerId);
+            r.Quote.ShippingMethod, r.Quote.GiftWrap, customerId, r.Quote.ReadingPathId, r.Quote.Currency);
 
         return (await sender.Send(new PreviewCheckoutLegalQuery(r.Language, quote, r.Buyer), ct)).ToActionResult();
     }

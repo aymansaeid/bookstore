@@ -109,6 +109,10 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.Property(o => o.Language).HasConversion<string>().HasMaxLength(5).IsRequired();
 
+        // TRY per USD for a lira order; null for a dollar order.
+        builder.Property(o => o.ExchangeRate).HasPrecision(18, 4);
+        builder.Ignore(o => o.MerchandisePaid);
+
         ConfigureMoney(builder.OwnsOne(o => o.GiftWrapFee), "GiftWrapFee");
         builder.Navigation(o => o.GiftWrapFee).IsRequired();
 

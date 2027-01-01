@@ -2,6 +2,7 @@
 
 namespace BookStore.Application.Abstractions.Queries;
 
+/// Total: net of completed returns, in the base currency (USD) at the order's own rate.
 public sealed record RevenueOrderRow(DateTimeOffset PaidAtUtc, decimal Total, string CountryCode, int Units);
 
 public sealed record OrderExportRow(
@@ -9,7 +10,9 @@ public sealed record OrderExportRow(
     string CustomerEmail, string RecipientName, string City, string CountryCode, int ItemCount,
     decimal Subtotal, decimal Discount, decimal Shipping, decimal Total, string Currency,
      string? CouponCode, string? Carrier, string? TrackingNumber, string? PaymentReference,
-    decimal ReturnRefunded);
+    decimal ReturnRefunded,
+    decimal? ExchangeRate,
+    decimal TotalInBaseCurrency);
 
 public interface IReportingQueries
 {

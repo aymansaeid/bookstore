@@ -1,4 +1,5 @@
-﻿using BookStore.Domain.Orders;
+﻿using BookStore.Domain.Currencies;
+using BookStore.Domain.Orders;
 
 namespace BookStore.Application.Payments;
 
@@ -12,6 +13,7 @@ public static class PaymentMethodPolicy
     public const string CountryRequired = "CountryRequired";
     public const string CountryNotSupported = "CountryNotSupported";
     public const string OrderTotalTooHigh = "OrderTotalTooHigh";
+    public const string CurrencyNotSupported = "CurrencyNotSupported";
 
     public static readonly PaymentMethod[] DisplayOrder =
         [PaymentMethod.BankTransfer, PaymentMethod.CashOnDelivery, PaymentMethod.Card];
@@ -24,14 +26,24 @@ public static class PaymentMethodPolicy
         _ => false
     };
 
+    /// currency: the order's. Bank transfer needs an account in it; cash on
+    /// delivery is lira only (the courier collects lira).
     public static PaymentMethodAvailability Check(
-        PaymentMethod method, string? countryCode, decimal? orderTotal, PaymentMethodOptions o)
+        PaymentMethod method, string? countryCode, decimal? orderTotal, string currency, PaymentMethodOptions o)
     {
         if (!IsEnabled(method, o))
             return new(method, false, Disabled);
 
+        if (method == PaymentMethod.BankTransfer)
+            return o.AccountFor(currency) is null
+                ? new(method, false, CurrencyNotSupported)
+                : new(method, true, null);
+
         if (method != PaymentMethod.CashOnDelivery)
             return new(method, true, null);
+
+        if (!string.Equals(currency, CurrencyCodes.Try, StringComparison.OrdinalIgnoreCase))
+            return new(method, false, CurrencyNotSupported);
 
         if (string.IsNullOrWhiteSpace(countryCode))
             return new(method, false, CountryRequired);

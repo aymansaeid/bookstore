@@ -17,13 +17,20 @@ public sealed class PaymentMethodOptions
     /// ISO codes where the courier can collect cash. Empty = nowhere.
     public string[] CashOnDeliveryCountries { get; init; } = [];
 
-    /// Highest order total allowed for cash on delivery. 0 = no limit.
+    /// Highest order total allowed for cash on delivery, in lira (cash on
+    /// delivery is lira only). 0 = no limit.
     public decimal CashOnDeliveryMaxTotal { get; init; }
 
     /// International format, digits only (905551234567). Empty hides WhatsApp ordering.
     public string? WhatsAppNumber { get; init; }
 
-    public BankAccountSettings BankAccount { get; init; } = new();
+    /// One account per currency: a lira order shows the lira IBAN, a dollar
+    /// order the dollar IBAN. A currency without an account can't be paid
+    /// by transfer. Keys: "TRY", "USD".
+    public Dictionary<string, BankAccountSettings> BankAccounts { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public BankAccountSettings? AccountFor(string currency) =>
+        BankAccounts.TryGetValue(currency, out var account) && !string.IsNullOrWhiteSpace(account.Iban) ? account : null;
 }
 
 public sealed class BankAccountSettings

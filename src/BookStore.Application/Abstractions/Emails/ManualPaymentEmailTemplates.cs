@@ -110,8 +110,12 @@ public static class ManualPaymentEmailTemplates
         if (order.PaymentMethod == PaymentMethod.CashOnDelivery)
             return Box(c.CodTitle, Paragraph(string.Format(c.CodInstructions, total)));
 
-        var bank = options.BankAccount;
+        // The account in the order's currency. Checkout refuses a transfer
+        // in a currency without one, so this is only null after a config change.
+        var bank = options.AccountFor(order.Total.Currency);
         var due = order.PaymentDueAtUtc is { } d ? LocalTime(d, store) : "—";
+        if (bank is null)
+            return Box(c.TransferTitle, Paragraph(string.Format(c.TransferInstructions, total, Strong(due))));
 
         var rows = new StringBuilder()
             .Append(Row(c.AccountHolder, E(bank.AccountHolder)))

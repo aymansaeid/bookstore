@@ -11,7 +11,7 @@ public sealed record PaymentMethodsDto(
     decimal? CashOnDeliveryMaxTotal,
     bool WhatsAppOrdering);
 
-public sealed record BankAccountDto(string AccountHolder, string BankName, string Iban, string? Swift);
+public sealed record BankAccountDto(string AccountHolder, string BankName, string Iban, string? Swift, string Currency);
 
 /// What the customer needs after placing a manual order.
 /// BankAccount is only filled while a transfer is still awaited.
@@ -30,7 +30,8 @@ public static class ManualPayments
 {
     public static PaymentInstructionsDto Instructions(Order order, PaymentMethodOptions options)
     {
-        var bank = options.BankAccount;
+        // The account in the order's own currency.
+        var bank = options.AccountFor(order.Total.Currency);
 
         return new PaymentInstructionsDto(
             order.OrderNumber,
@@ -39,7 +40,9 @@ public static class ManualPayments
             order.Total.Amount,
             order.Total.Currency,
             order.PaymentDueAtUtc,
-            order.CanReceiveTransfer ? new BankAccountDto(bank.AccountHolder, bank.BankName, bank.Iban, bank.Swift) : null,
+            order.CanReceiveTransfer && bank is not null
+                ? new BankAccountDto(bank.AccountHolder, bank.BankName, bank.Iban, bank.Swift, order.Total.Currency)
+                : null,
             TransferDescription: order.OrderNumber,
             WhatsAppOrderMessage.BuildUrl(order, options));
     }

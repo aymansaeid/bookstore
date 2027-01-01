@@ -40,7 +40,8 @@ public sealed class ExportOrdersCsvQueryHandler(
         csv.AddRow(
             "Order number", "Created (local)", "Paid (local)", "Status", "Customer email", "Recipient",
             "City", "Country", "Items", "Subtotal", "Discount", "Shipping", "Total", "Currency",
-            "Coupon", "Carrier", "Tracking number", "Payment reference" , "Returned & refunded");
+            "Coupon", "Carrier", "Tracking number", "Payment reference" , "Returned & refunded",
+            "Exchange rate (TRY per USD)", "Total (USD)");
 
         foreach (var r in rows)
         {
@@ -63,7 +64,9 @@ public sealed class ExportOrdersCsvQueryHandler(
                 r.Carrier,
                 r.TrackingNumber,
                 r.PaymentReference,
-                r.ReturnRefunded);
+                r.ReturnRefunded,
+                r.ExchangeRate,
+                r.TotalInBaseCurrency);
         }
 
         // Customer data is leaving the system, so this is audited. It's a

@@ -1,4 +1,5 @@
-﻿using BookStore.Application.Orders.Checkout;
+﻿using BookStore.Domain.Currencies;
+using BookStore.Application.Orders.Checkout;
 using BookStore.Domain.Books;
 using BookStore.Domain.Common;
 using BookStore.Domain.ReadingPaths;
@@ -28,7 +29,7 @@ public class PathDiscountRulesTests
     [Fact]
     public void FullCart_GetsTenPercentOfAllBooks()
     {
-        var result = PathDiscountRules.Evaluate(Path(), [A, B, C], new HashSet<int>(), new HashSet<int> { 1, 2, 3 }, "TRY");
+        var result = PathDiscountRules.Evaluate(Path(), [A, B, C], new HashSet<int>(), new HashSet<int> { 1, 2, 3 }, PriceView.Identity("TRY"));
 
         result.Applies.Should().BeTrue();
         result.Amount.Amount.Should().Be(350m);
@@ -38,7 +39,7 @@ public class PathDiscountRulesTests
     public void OwnedBooks_AreNotRequired_AndNotDiscounted()
     {
         // Owns A: needs only B and C; discount on 2500, matching remainingPricing.
-        var result = PathDiscountRules.Evaluate(Path(), [A, B, C], new HashSet<int> { 1 }, new HashSet<int> { 2, 3 }, "TRY");
+        var result = PathDiscountRules.Evaluate(Path(), [A, B, C], new HashSet<int> { 1 }, new HashSet<int> { 2, 3 }, PriceView.Identity("TRY"));
 
         result.Amount.Amount.Should().Be(250m);
     }
@@ -46,7 +47,7 @@ public class PathDiscountRulesTests
     [Fact]
     public void MissingBook_IsReported_WithNoDiscount()
     {
-        var result = PathDiscountRules.Evaluate(Path(), [A, B, C], new HashSet<int>(), new HashSet<int> { 1, 2 }, "TRY");
+        var result = PathDiscountRules.Evaluate(Path(), [A, B, C], new HashSet<int>(), new HashSet<int> { 1, 2 }, PriceView.Identity("TRY"));
 
         result.Applies.Should().BeFalse();
         result.Problem.Should().Be(PathDiscountRules.PathIncomplete);
@@ -56,7 +57,7 @@ public class PathDiscountRulesTests
     [Fact]
     public void EverythingOwned_IsReported()
     {
-        var result = PathDiscountRules.Evaluate(Path(), [A, B, C], new HashSet<int> { 1, 2, 3 }, new HashSet<int>(), "TRY");
+        var result = PathDiscountRules.Evaluate(Path(), [A, B, C], new HashSet<int> { 1, 2, 3 }, new HashSet<int>(), PriceView.Identity("TRY"));
 
         result.Problem.Should().Be(PathDiscountRules.PathAlreadyOwned);
     }

@@ -1,4 +1,5 @@
 ﻿using BookStore.Domain.Common;
+using BookStore.Domain.Currencies;
 using BookStore.Domain.Orders.Events;
 
 namespace BookStore.Domain.Orders;
@@ -113,7 +114,33 @@ public sealed class Order : AggregateRoot<int>
 
     public Language Language { get; private set; } = Languages.Default;
 
+    /// TRY per USD this order was priced at, when it is priced in lira (the
+    /// shop keeps its prices in dollars). Null for an order in dollars.
+    /// Frozen with the order: later rate changes never touch its amounts.
+    public decimal? ExchangeRate { get; private set; }
+
+    /// What was paid for books: after every discount, without shipping or gift wrap.
+    public decimal MerchandisePaid => Subtotal.Amount - DiscountAmount.Amount;
+
     private Order() { } // EF Core
+
+    /// Records the rate a lira order was priced at. Only while it is being built.
+    public void SetExchangeRate(decimal tryPerUsd)
+    {
+        if (tryPerUsd <= 0 || tryPerUsd >= Currencies.ExchangeRate.MaxRate)
+            throw new ArgumentOutOfRangeException(nameof(tryPerUsd), "The exchange rate must be positive and realistic.");
+        if (Total.Currency != CurrencyCodes.Try)
+            throw new InvalidOperationException("Only an order priced in lira carries an exchange rate.");
+        if (Id != 0)
+            throw new InvalidOperationException("The exchange rate is fixed once the order is saved.");
+
+        this.ExchangeRate = Math.Round(tryPerUsd, 4);
+    }
+
+    /// An amount of this order in dollars (the base currency), at the order's
+    /// own rate: what reports, customer totals and loyalty points count.
+    public decimal InBaseCurrency(decimal amount) =>
+        this.ExchangeRate is { } rate ? Math.Round(amount / rate, 2, MidpointRounding.AwayFromZero) : amount;
 
     public static Order Create(
         string customerEmail,

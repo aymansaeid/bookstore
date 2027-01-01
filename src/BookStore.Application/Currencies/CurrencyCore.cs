@@ -1,4 +1,4 @@
-using BookStore.Application.Common;
+﻿using BookStore.Application.Common;
 using BookStore.Domain.Common;
 using BookStore.Domain.Currencies;
 using Microsoft.Extensions.Caching.Memory;
@@ -150,6 +150,11 @@ public interface IPriceViews
 
     /// A given currency, or null when there is no rate to get there.
     Task<PriceView?> ForAsync(string currency, CancellationToken ct = default);
+
+    /// For money that will be charged (quote, checkout): the currency the
+    /// client asked for, else the request's. Never falls back silently:
+    /// an unknown code or a missing rate is an error.
+    Task<Result<PriceView>> ForPaymentAsync(string? requested, CancellationToken ct = default);
 }
 
 public sealed class PriceViews(
@@ -161,6 +166,18 @@ public sealed class PriceViews(
 
     public async Task<PriceView> ForRequestAsync(CancellationToken ct = default) =>
         _forRequest ??= await ForAsync(currencyContext.Current, ct) ?? Base;
+
+    public async Task<Result<PriceView>> ForPaymentAsync(string? requested, CancellationToken ct = default)
+    {
+        var code = string.IsNullOrWhiteSpace(requested) ? currencyContext.Current : requested;
+        if (!CurrencyCodes.TryNormalize(code, out var normalized))
+            return Result.Failure<PriceView>(CurrencyErrors.Unsupported(code));
+
+        var view = await ForAsync(normalized, ct);
+        return view is null
+            ? Result.Failure<PriceView>(CurrencyErrors.RateUnavailable)
+            : Result.Success(view);
+    }
 
     public async Task<PriceView?> ForAsync(string currency, CancellationToken ct = default)
     {

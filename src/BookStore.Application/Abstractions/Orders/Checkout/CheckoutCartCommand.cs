@@ -36,7 +36,8 @@ public sealed record CheckoutCartCommand(
         PaymentMethod? PaymentMethod = null,
     OrderChannel Channel = OrderChannel.Website,
     bool ConfirmOrder = false,
-    decimal? ConfirmedTotal = null) : ICommand<CheckoutCartResponse>;
+    decimal? ConfirmedTotal = null,
+    string? Currency = null) : ICommand<CheckoutCartResponse>;
 
 public sealed record CheckoutCartResponse(
     string OrderNumber,

@@ -226,8 +226,8 @@ public sealed class AssistantToolbox(
             return Serialize(new { countryCode = code, shipsHere = false });
 
         var methods = paymentMethodOptions.Value;
-        var cod = PaymentMethodPolicy.Check(PaymentMethod.CashOnDelivery, code, null, methods);
         var prices = await priceViews.ForRequestAsync(ct);
+        var cod = PaymentMethodPolicy.Check(PaymentMethod.CashOnDelivery, code, null, prices.Currency, methods);
         var zoneCurrency = zone.FlatRate.Currency;
 
         return Serialize(new

@@ -35,7 +35,8 @@ public sealed record CheckoutRequest(
     PaymentMethod? PaymentMethod = null,
     OrderChannel Channel = OrderChannel.Website,
     bool ConfirmOrder = false,
-    decimal? ConfirmedTotal = null);
+    decimal? ConfirmedTotal = null,
+    string? Currency = null);
 
 public sealed record QuoteRequest(
     IReadOnlyCollection<CartLineDto> Lines,
@@ -44,7 +45,8 @@ public sealed record QuoteRequest(
     string? CouponCode,
     string? ShippingMethod,
     bool GiftWrap = false,
-    int? ReadingPathId = null);
+    int? ReadingPathId = null,
+    string? Currency = null);
 
 public sealed record OrderDocumentsRequest(string OrderNumber, string Email);
 
@@ -90,7 +92,8 @@ public sealed class OrdersController(ISender sender) : ControllerBase
                 request.PaymentMethod,
             request.Channel,
             request.ConfirmOrder,
-            request.ConfirmedTotal);
+            request.ConfirmedTotal,
+            request.Currency);
 
         return (await sender.Send(command, ct)).ToActionResult();
     }
@@ -113,7 +116,8 @@ public sealed class OrdersController(ISender sender) : ControllerBase
     public async Task<IActionResult> Quote(QuoteRequest request, CancellationToken ct) =>
         (await sender.Send(new QuoteCheckoutQuery(
             request.Lines, request.CountryCode, request.SavedAddressId, request.CouponCode,
-            request.ShippingMethod, request.GiftWrap, await OptionalCustomerIdAsync(), request.ReadingPathId), ct)).ToActionResult();
+            request.ShippingMethod, request.GiftWrap, await OptionalCustomerIdAsync(), request.ReadingPathId,
+            request.Currency), ct)).ToActionResult();
 
     private async Task<int?> OptionalCustomerIdAsync()
     {
@@ -140,12 +144,14 @@ public sealed class OrdersController(ISender sender) : ControllerBase
     public async Task<IActionResult> Documents(OrderDocumentsRequest r, CancellationToken ct) =>
         (await sender.Send(new GetOrderLegalRecordsQuery(r.OrderNumber, r.Email), ct)).ToActionResult();
 
-    /// Which payment methods to show at checkout, for this address and total.
+    /// Which payment methods to show at checkout, for this address, total and
+    /// currency (?currency=, else X-Currency). Transfer needs an IBAN in that
+    /// currency; cash on delivery is lira only.
     [HttpGet("payment-methods")]
     [ProducesResponseType(typeof(PaymentMethodsDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> PaymentMethods(
-        [FromQuery] string? countryCode, [FromQuery] decimal? total, CancellationToken ct) =>
-        (await sender.Send(new GetPaymentMethodsQuery(countryCode, total), ct)).ToActionResult();
+        [FromQuery] string? countryCode, [FromQuery] decimal? total, [FromQuery] string? currency, CancellationToken ct) =>
+        (await sender.Send(new GetPaymentMethodsQuery(countryCode, total, currency), ct)).ToActionResult();
 
     /// IBAN, deadline and WhatsApp link again, for the success and tracking pages.
     [HttpPost("payment-instructions")]

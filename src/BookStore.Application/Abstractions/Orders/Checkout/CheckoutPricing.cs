@@ -1,6 +1,7 @@
 ﻿using BookStore.Application.Common;
 using BookStore.Domain.Common;
 using BookStore.Domain.Coupons;
+using BookStore.Domain.Currencies;
 using BookStore.Domain.Shipping;
 
 namespace BookStore.Application.Orders.Checkout;
@@ -17,27 +18,33 @@ public sealed record FreeShippingProgress(decimal Threshold, decimal Remaining, 
 
 /// The ONE place shipping and discount prices are decided. Used by both the
 /// quote (cart page) and checkout (what is charged), so they can't drift.
+/// Every amount is in the customer's currency: `prices` converts the stored
+/// dollar amounts the same way the catalog does.
 public static class CheckoutPricing
 {
     public const string StandardCode = "standard";
     public const string PickupCode = "pickup";
 
-    public static Money Discount(Coupon? coupon, Money subtotal) =>
-        coupon?.CalculateDiscount(subtotal) ?? Money.Zero(subtotal.Currency);
+    /// Rounded down to the currency's step (whole lira, cents), so the total
+    /// after the coupon is still a whole shown amount.
+    public static Money Discount(Coupon? coupon, Money subtotal, PriceView prices) =>
+        coupon is null ? Money.Zero(subtotal.Currency) : prices.PercentOff(subtotal, coupon.DiscountPercentage);
 
     /// merchandiseTotal = books after coupon, before shipping. That's what the
     /// free-shipping threshold is measured against. Names in `language`.
     public static IReadOnlyList<ShippingChoice> ShippingOptions(
         ShippingZone? zone, Money merchandiseTotal, PickupSettings pickup, string? countryCode,
-        Language language = Language.Ar)
+        PriceView prices, Language language = Language.Ar)
     {
         var currency = merchandiseTotal.Currency;
         var options = new List<ShippingChoice>();
 
         if (zone is not null)
         {
-            var qualifies = zone.FreeShippingThreshold is { } threshold && merchandiseTotal.Amount >= threshold;
-            var standardPrice = qualifies ? Money.Zero(currency) : zone.FlatRate;
+            var zoneCurrency = zone.FlatRate.Currency;
+            var threshold = prices.Convert(zone.FreeShippingThreshold, zoneCurrency);
+            var qualifies = threshold is { } t && merchandiseTotal.Amount >= t;
+            var standardPrice = qualifies ? Money.Zero(currency) : prices.Convert(zone.FlatRate);
 
             options.Add(new ShippingChoice(
                 StandardCode, null, zone.StandardCarrier, standardPrice, standardPrice.Amount == 0,
@@ -47,7 +54,8 @@ public static class CheckoutPricing
             options.AddRange(zone.Options
                 .OrderBy(o => o.DisplayOrder)
                 .Select(o => new ShippingChoice(
-                    o.Code, zone.OptionNameIn(o, language), o.Carrier, Money.From(o.Price, currency), o.Price == 0,
+                    o.Code, zone.OptionNameIn(o, language), o.Carrier,
+                    Money.From(prices.Convert(o.Price, zoneCurrency), currency), o.Price == 0,
                     o.MinDays, o.MaxDays, IsPickup: false, IsRecommended: false)));
         }
 
@@ -63,11 +71,15 @@ public static class CheckoutPricing
         return options;
     }
 
-    public static FreeShippingProgress? Progress(ShippingZone? zone, Money merchandiseTotal) =>
-        zone?.FreeShippingThreshold is { } threshold
+    public static FreeShippingProgress? Progress(ShippingZone? zone, Money merchandiseTotal, PriceView prices) =>
+        zone is not null && prices.Convert(zone.FreeShippingThreshold, zone.FlatRate.Currency) is { } threshold
             ? new FreeShippingProgress(
                 threshold,
                 Math.Max(0m, threshold - merchandiseTotal.Amount),
                 merchandiseTotal.Amount >= threshold)
             : null;
+
+    /// The gift-wrap fee (kept in the base currency) in the customer's currency.
+    public static Money GiftWrapFee(GiftWrapSettings giftWrap, PriceView prices) =>
+        Money.From(prices.FromBase(giftWrap.Fee), prices.Currency);
 }

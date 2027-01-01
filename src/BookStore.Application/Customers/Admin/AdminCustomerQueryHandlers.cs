@@ -93,8 +93,11 @@ public sealed class GetAdminCustomerQueryHandler(
 
         var orders = await orderRepository.ListByCustomerIdAsync(customer.Id, ct);
         var completedReturns = await returnRepository.ListCompletedForOrdersAsync(orders.Select(o => o.Id).ToList(), ct);
-        var stats = AdminCustomerStatsCalculator.Compute(
-            orders, completedReturns.Sum(r => r.RefundAmount.Amount), storeOptions.Value.Currency);
+        // Each refund in dollars at its own order's rate, like the order totals.
+        var ordersById = orders.ToDictionary(o => o.Id);
+        var refunded = completedReturns.Sum(r =>
+            ordersById.TryGetValue(r.OrderId, out var o) ? o.InBaseCurrency(r.RefundAmount.Amount) : r.RefundAmount.Amount);
+        var stats = AdminCustomerStatsCalculator.Compute(orders, refunded, storeOptions.Value.Currency);
 
         var activity = await queries.GetActivityAsync(customer.Id, DateTimeOffset.UtcNow, ct);
         var (owned, _) = await libraryReader.LoadAsync(customer.Id, ct);

@@ -58,7 +58,9 @@ public sealed record AdminOrderDetailsDto(
     bool CancelledByCustomer, decimal PathDiscountAmount, int? ReadingPathId, string Language, PaymentMethod PaymentMethod = PaymentMethod.Card,
     OrderChannel Channel = OrderChannel.Website,
     DateTimeOffset? PaymentDueAtUtc = null,
-    DateTimeOffset? ConfirmedAtUtc = null);
+    DateTimeOffset? ConfirmedAtUtc = null,
+    decimal? ExchangeRate = null,
+    decimal? TotalInBaseCurrency = null);
 
 public sealed record PublicOrderLineDto(
     string Title, int Quantity, decimal UnitPrice, decimal LineTotal,
@@ -97,7 +99,8 @@ public static class OrderMappings
             o.AppliedCouponCode, o.ShippingCarrier, o.TrackingNumber, o.CancellationReason,
             o.CheckoutSessionId, o.PaymentReference,
             o.CreatedAtUtc, o.PaidAtUtc, o.ShippedAtUtc, o.DeliveredAtUtc, o.CancelledAtUtc,
-            GetAllowedActions(o), o.ShippingMethodCode, o.ShippingMethodName, o.GiftWrap, o.GiftWrapFee.Amount, o.GiftMessage, o.CancelledByCustomer, o.PathDiscountAmount.Amount, o.AppliedReadingPathId, o.Language.Code(), o.PaymentMethod, o.Channel, o.PaymentDueAtUtc, o.ConfirmedAtUtc);
+            GetAllowedActions(o), o.ShippingMethodCode, o.ShippingMethodName, o.GiftWrap, o.GiftWrapFee.Amount, o.GiftMessage, o.CancelledByCustomer, o.PathDiscountAmount.Amount, o.AppliedReadingPathId, o.Language.Code(), o.PaymentMethod, o.Channel, o.PaymentDueAtUtc, o.ConfirmedAtUtc,
+            o.ExchangeRate, o.InBaseCurrency(o.Total.Amount));
 
     /// books: the purchased books, for slugs and covers. Optional: a line whose
     /// book can't be found still renders, just without a link or cover. The

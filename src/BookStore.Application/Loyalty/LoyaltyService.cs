@@ -45,7 +45,7 @@ public sealed class LoyaltyService(
         var taken = -await repository.SumForOrderAsync(customerId, order.OrderNumber, LoyaltyTransactionType.ReturnClawback, ct);
 
         var points = LoyaltyCalculator.ClawbackFor(
-            earned, taken, request.IsFullReturn, request.RefundAmount.Amount, MerchandisePaid(order));
+            earned, taken, request.IsFullReturn, request.RefundAmount.Amount, order.MerchandisePaid);
 
         if (points == 0)
             return;
@@ -54,5 +54,7 @@ public sealed class LoyaltyService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    private static decimal MerchandisePaid(Order order) => order.Subtotal.Amount - order.DiscountAmount.Amount;
+    /// Points are counted in dollars (Loyalty:CurrencyPerPoint is per dollar),
+    /// whatever currency the order was paid in, at the order's own rate.
+    private static decimal MerchandisePaid(Order order) => order.InBaseCurrency(order.MerchandisePaid);
 }

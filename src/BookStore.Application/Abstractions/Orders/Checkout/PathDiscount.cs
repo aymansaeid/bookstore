@@ -34,8 +34,9 @@ public static class PathDiscountRules
         IReadOnlyList<Book> visibleStageBooks,
         IReadOnlySet<int> ownedBookIds,
         IReadOnlySet<int> cartBookIds,
-        string currency)
+        PriceView prices)
     {
+        var currency = prices.Currency;
         var required = visibleStageBooks.Where(b => !ownedBookIds.Contains(b.Id)).ToList();
 
         if (required.Count == 0)
@@ -45,8 +46,8 @@ public static class PathDiscountRules
         if (missing.Count > 0)
             return Fail(path, currency, PathIncomplete, missing);
 
-        // C-2 passes the order's PriceView; until then the order is in the base currency.
-        var pricing = PathPricing.Calculate(required, path.DiscountPercentage, PriceView.Identity(currency));
+        // In the order's currency, exactly as the path page showed it.
+        var pricing = PathPricing.Calculate(required, path.DiscountPercentage, prices);
 
         return new PathDiscountResult(
             path.Id, path.Title, path.DiscountPercentage, Money.From(pricing.Savings, currency), null, []);
@@ -62,8 +63,9 @@ public sealed class PathDiscountCalculator(
     LibraryReader libraryReader)
 {
     public async Task<PathDiscountResult> CalculateAsync(
-        int? readingPathId, int? customerId, IReadOnlySet<int> cartBookIds, string currency, CancellationToken ct)
+        int? readingPathId, int? customerId, IReadOnlySet<int> cartBookIds, PriceView prices, CancellationToken ct)
     {
+        var currency = prices.Currency;
         if (readingPathId is not { } pathId)
             return PathDiscountResult.None(currency);
 
@@ -80,6 +82,6 @@ public sealed class PathDiscountCalculator(
             ? (await libraryReader.LoadAsync(id, ct)).Owned.Keys.ToHashSet()
             : new HashSet<int>();
 
-        return PathDiscountRules.Evaluate(path, stageBooks, owned, cartBookIds, currency);
+        return PathDiscountRules.Evaluate(path, stageBooks, owned, cartBookIds, prices);
     }
 }

@@ -46,9 +46,12 @@ public sealed class AdminCustomerQueries(BookStoreDbContext dbContext) : IAdminC
             c.CreatedAtUtc,
             c.LastLoginAtUtc,
             OrderCount = dbContext.Orders.Count(o => o.CustomerId == c.Id && counted.Contains(o.Status)),
+            // In dollars at each order's own rate, so lira and dollar orders add up.
             TotalSpent = dbContext.Orders
                 .Where(o => o.CustomerId == c.Id && counted.Contains(o.Status))
-                .Sum(o => (decimal?)o.Total.Amount) ?? 0m,
+                .Sum(o => (decimal?)(o.ExchangeRate == null
+                    ? o.Total.Amount
+                    : Math.Round(o.Total.Amount / o.ExchangeRate.Value, 2))) ?? 0m,
             LastOrderAtUtc = dbContext.Orders
                 .Where(o => o.CustomerId == c.Id && counted.Contains(o.Status))
                 .Max(o => o.PaidAtUtc)

@@ -16,16 +16,25 @@ public sealed class ReportingQueries(BookStoreDbContext dbContext) : IReportingQ
             .AsNoTracking()
             .Where(o => o.PaidAtUtc >= fromUtc && o.PaidAtUtc < toUtcExclusive
                         && RevenueStatuses.Contains(o.Status))
-            .Select(o => new RevenueOrderRow(
-    o.PaidAtUtc!.Value,
-    // Partial returns leave the order Delivered, so their refunds must be
-    // subtracted here. Full returns make the order Refunded, which the
-    // status filter above already excludes: no double counting.
-    o.Total.Amount - (dbContext.ReturnRequests
-        .Where(r => r.OrderId == o.Id && r.Status == ReturnStatus.Completed)
-        .Sum(r => (decimal?)r.RefundAmount.Amount) ?? 0m),
-    o.ShippingAddress.CountryCode,
-    o.Lines.Sum(l => l.Quantity)))
+            .Select(o => new
+            {
+                o.PaidAtUtc,
+                o.ExchangeRate,
+                // Partial returns leave the order Delivered, so their refunds must be
+                // subtracted here. Full returns make the order Refunded, which the
+                // status filter above already excludes: no double counting.
+                Net = o.Total.Amount - (dbContext.ReturnRequests
+                    .Where(r => r.OrderId == o.Id && r.Status == ReturnStatus.Completed)
+                    .Sum(r => (decimal?)r.RefundAmount.Amount) ?? 0m),
+                o.ShippingAddress.CountryCode,
+                Units = o.Lines.Sum(l => l.Quantity)
+            })
+            // Lira orders count in dollars at their own rate: one currency per report.
+            .Select(x => new RevenueOrderRow(
+                x.PaidAtUtc!.Value,
+                x.ExchangeRate == null ? x.Net : Math.Round(x.Net / x.ExchangeRate.Value, 2),
+                x.CountryCode,
+                x.Units))
             .ToListAsync(ct);
 
     public async Task<IReadOnlyDictionary<OrderStatus, int>> CountOrdersByStatusAsync(CancellationToken ct = default)
@@ -54,7 +63,9 @@ public sealed class ReportingQueries(BookStoreDbContext dbContext) : IReportingQ
                     o.PaymentReference,
     dbContext.ReturnRequests
         .Where(r => r.OrderId == o.Id && r.Status == ReturnStatus.Completed)
-        .Sum(r => (decimal?)r.RefundAmount.Amount) ?? 0m))
+        .Sum(r => (decimal?)r.RefundAmount.Amount) ?? 0m,
+                o.ExchangeRate,
+                o.ExchangeRate == null ? o.Total.Amount : Math.Round(o.Total.Amount / o.ExchangeRate.Value, 2)))
             .ToListAsync(ct);
 
     public Task<int> CountUnitsSoldAsync(int bookId, DateTimeOffset sinceUtc, CancellationToken ct = default) =>

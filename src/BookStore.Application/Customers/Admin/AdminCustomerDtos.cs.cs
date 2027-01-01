@@ -109,7 +109,8 @@ public static class AdminCustomerStatsCalculator
     public static AdminCustomerStatsDto Compute(IReadOnlyList<Order> orders, decimal refundedByReturns, string currency)
     {
         var counted = orders.Where(o => CountedStatuses.Contains(o.Status)).ToList();
-        var totalSpent = counted.Sum(o => o.Total.Amount);
+        // Dollars at each order's own rate (the store's base currency).
+        var totalSpent = counted.Sum(o => o.InBaseCurrency(o.Total.Amount));
         var refunded = Math.Min(refundedByReturns, totalSpent);
 
         return new AdminCustomerStatsDto(

@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using BookStore.Domain.Currencies;
+using System.Globalization;
 using System.Text;
 using BookStore.Application.Abstractions.Emails;
 using BookStore.Application.Common;
@@ -155,19 +156,8 @@ public static class OrderEmailTemplates
         return t.ShippingWith(name);
     }
 
-    /// Currency-aware formatting. Falls back to "25.00 USD" for codes the
-    /// runtime has no culture for, rather than throwing mid-email.
-    internal static Func<decimal, string> MoneyFormatter(string currencyCode)
-    {
-        var culture = CultureInfo.GetCultures(CultureTypes.SpecificCultures)
-            .FirstOrDefault(c =>
-            {
-                try { return new RegionInfo(c.Name).ISOCurrencySymbol == currencyCode; }
-                catch (ArgumentException) { return false; }
-            });
-
-        return culture is null
-            ? amount => $"{amount:0.00} {currencyCode}"
-            : amount => amount.ToString("C", culture);
-    }
+    /// "$12.50" / "541 ₺", the same on every server (the old culture lookup
+    /// could pick "US$" or a comma decimal depending on the machine).
+    internal static Func<decimal, string> MoneyFormatter(string currencyCode) =>
+        amount => CurrencyCodes.Format(amount, currencyCode);
 }

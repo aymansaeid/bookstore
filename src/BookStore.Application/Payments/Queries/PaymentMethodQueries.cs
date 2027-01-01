@@ -1,26 +1,30 @@
 ﻿using BookStore.Application.Abstractions.Messaging;
 using BookStore.Application.Abstractions.Repositories;
 using BookStore.Application.Common;
+using BookStore.Application.Currencies;
 using BookStore.Application.Orders;
+using BookStore.Domain.Currencies;
 using FluentValidation;
 using Microsoft.Extensions.Options;
 
 namespace BookStore.Application.Payments.Queries;
 
-public sealed record GetPaymentMethodsQuery(string? CountryCode, decimal? Total) : IQuery<PaymentMethodsDto>;
+/// Currency: the one the order will be paid in (null → the request's).
+public sealed record GetPaymentMethodsQuery(string? CountryCode, decimal? Total, string? Currency = null) : IQuery<PaymentMethodsDto>;
 
-public sealed class GetPaymentMethodsQueryHandler(IOptions<PaymentMethodOptions> options)
+public sealed class GetPaymentMethodsQueryHandler(IOptions<PaymentMethodOptions> options, ICurrencyContext currencyContext)
     : IQueryHandler<GetPaymentMethodsQuery, PaymentMethodsDto>
 {
     public Task<Result<PaymentMethodsDto>> Handle(GetPaymentMethodsQuery query, CancellationToken ct)
     {
         var o = options.Value;
+        var currency = CurrencyCodes.TryNormalize(query.Currency, out var requested) ? requested : currencyContext.Current;
 
         // Switched-off methods aren't listed at all; switched-on ones say why
         // they can't be used for this address or total.
         var methods = PaymentMethodPolicy.DisplayOrder
             .Where(m => PaymentMethodPolicy.IsEnabled(m, o))
-            .Select(m => PaymentMethodPolicy.Check(m, query.CountryCode, query.Total, o))
+            .Select(m => PaymentMethodPolicy.Check(m, query.CountryCode, query.Total, currency, o))
             .Select(a => new PaymentMethodOptionDto(a.Method, a.Available, a.UnavailableReason))
             .ToList();
 

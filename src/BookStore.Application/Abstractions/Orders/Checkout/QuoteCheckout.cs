@@ -4,6 +4,7 @@ using BookStore.Application.Abstractions.Repositories;
 using BookStore.Application.Abstractions.Storage;
 using BookStore.Application.Books;
 using BookStore.Application.Common;
+using BookStore.Application.Currencies;
 using BookStore.Domain.Common;
 using BookStore.Domain.Coupons;
 using FluentValidation;
@@ -41,7 +42,8 @@ public sealed record CheckoutQuoteDto(
     bool CanCheckout,
     IReadOnlyList<string> Problems,
     decimal PathDiscountAmount,
-    QuotePathDiscountDto? PathDiscount);
+    QuotePathDiscountDto? PathDiscount,
+    decimal? ExchangeRate = null);
 
 public sealed record QuoteCheckoutQuery(
     IReadOnlyCollection<CartLineDto> Lines,
@@ -51,7 +53,8 @@ public sealed record QuoteCheckoutQuery(
     string? ShippingMethod,
     bool GiftWrap,
     int? CustomerId,
-    int? ReadingPathId = null) : IQuery<CheckoutQuoteDto>;
+    int? ReadingPathId = null,
+    string? Currency = null) : IQuery<CheckoutQuoteDto>;
 
 public sealed class QuoteCheckoutQueryValidator : AbstractValidator<QuoteCheckoutQuery>
 {
@@ -73,6 +76,7 @@ public sealed class QuoteCheckoutQueryValidator : AbstractValidator<QuoteCheckou
         RuleFor(x => x.CountryCode).Length(2).When(x => !string.IsNullOrEmpty(x.CountryCode));
         RuleFor(x => x.CouponCode).MaximumLength(50);
         RuleFor(x => x.ShippingMethod).MaximumLength(30);
+        RuleFor(x => x.Currency).MaximumLength(3);
     }
 }
 
@@ -86,15 +90,23 @@ public sealed class QuoteCheckoutQueryHandler(
     IFileStorage fileStorage,
     IOptions<StoreOptions> storeOptions,
     PathDiscountCalculator pathDiscountCalculator,
-    ILanguageContext languageContext)
+    ILanguageContext languageContext,
+    IPriceViews priceViews)
     : IQueryHandler<QuoteCheckoutQuery, CheckoutQuoteDto>
 {
     public async Task<Result<CheckoutQuoteDto>> Handle(QuoteCheckoutQuery query, CancellationToken ct)
     {
         var language = languageContext.Current;
         var store = storeOptions.Value;
-        var currency = store.Currency;
         var problems = new List<string>();
+
+        // The currency the customer pays in. Without a rate for it the cart
+        // still renders (in dollars) but can't be checked out.
+        var priced = await priceViews.ForPaymentAsync(query.Currency, ct);
+        if (priced.IsFailure)
+            problems.Add(priced.Error.Code);
+        var prices = priced.IsSuccess ? priced.Value : priceViews.Base;
+        var currency = prices.Currency;
 
         // Country: from a saved address (signed-in customers), else the request.
         string? countryCode = query.CountryCode?.ToUpperInvariant();
@@ -127,7 +139,9 @@ public sealed class QuoteCheckoutQueryHandler(
             if (!available)
                 problems.Add("Checkout.InsufficientStock");
 
-            var lineTotal = book.Price.MultiplyBy(cartLine.Quantity);
+            // Unit price converted once, then multiplied: the line matches the card.
+            var shown = ShownPrices.Of(book, prices);
+            var lineTotal = Money.From(shown.Price, currency).MultiplyBy(cartLine.Quantity);
             subtotal = subtotal.Add(lineTotal);
 
             var text = book.TextIn(language);
@@ -138,8 +152,8 @@ public sealed class QuoteCheckoutQueryHandler(
                 BookMappings.CoverUrl(book, fileStorage),
                 BookMappings.CoverThumbnailUrl(book, fileStorage),
                 book.Title,
-                book.Price.Amount,
-                book.SavingsAmount is null ? null : book.CompareAtPrice,
+                shown.Price,
+                shown.OldPrice,
                 cartLine.Quantity,
                 lineTotal.Amount,
                 available));
@@ -167,7 +181,7 @@ public sealed class QuoteCheckoutQueryHandler(
 
         // Same order of operations as checkout: path discount, then coupon on the rest.
         var pathDiscount = await pathDiscountCalculator.CalculateAsync(
-            query.ReadingPathId, query.CustomerId, lines.Select(l => l.BookId).ToHashSet(), currency, ct);
+            query.ReadingPathId, query.CustomerId, lines.Select(l => l.BookId).ToHashSet(), prices, ct);
 
         if (pathDiscount.Problem is not null)
             problems.Add(pathDiscount.Problem);
@@ -175,12 +189,12 @@ public sealed class QuoteCheckoutQueryHandler(
         var pathAmount = pathDiscount.Applies ? pathDiscount.Amount : Money.Zero(currency);
         var afterPath = subtotal.Subtract(pathAmount);
 
-        var discount = CheckoutPricing.Discount(coupon, afterPath);
+        var discount = CheckoutPricing.Discount(coupon, afterPath, prices);
         var merchandiseTotal = afterPath.Subtract(discount);
 
         // Shipping: same function checkout charges with.
         var zone = countryCode is null ? null : await shippingZoneRepository.GetByCountryCodeAsync(countryCode, ct);
-        var options = CheckoutPricing.ShippingOptions(zone, merchandiseTotal, store.Pickup, countryCode, language);
+        var options = CheckoutPricing.ShippingOptions(zone, merchandiseTotal, store.Pickup, countryCode, prices, language);
 
         ShippingChoice? selected = null;
         if (countryCode is null)
@@ -206,7 +220,8 @@ public sealed class QuoteCheckoutQueryHandler(
         if (query.GiftWrap && !store.GiftWrap.Enabled)
             problems.Add("Checkout.GiftWrapUnavailable");
 
-        var giftWrapFee = giftWrapSelected ? Money.From(store.GiftWrap.Fee, currency) : Money.Zero(currency);
+        var giftWrapPrice = CheckoutPricing.GiftWrapFee(store.GiftWrap, prices);
+        var giftWrapFee = giftWrapSelected ? giftWrapPrice : Money.Zero(currency);
 
         var total = subtotal.Subtract(pathAmount).Subtract(discount).Add(shippingCost).Add(giftWrapFee);
         var distinctProblems = problems.Distinct().ToList();
@@ -221,8 +236,8 @@ public sealed class QuoteCheckoutQueryHandler(
                 o.Code, o.Name, o.Carrier, o.Price.Amount, o.IsFree, o.MinDays, o.MaxDays, o.IsPickup, o.IsRecommended)).ToList(),
             selected?.Code,
             shippingCost.Amount,
-            CheckoutPricing.Progress(zone, merchandiseTotal),
-            new QuoteGiftWrapDto(store.GiftWrap.Enabled, store.GiftWrap.Fee, giftWrapSelected),
+            CheckoutPricing.Progress(zone, merchandiseTotal, prices),
+            new QuoteGiftWrapDto(store.GiftWrap.Enabled, giftWrapPrice.Amount, giftWrapSelected),
             total.Amount,
             CanCheckout: lines.Count > 0 && distinctProblems.Count == 0,
             distinctProblems,
@@ -230,6 +245,8 @@ public sealed class QuoteCheckoutQueryHandler(
             pathDiscount.ReadingPathId is { } pathId
                 ? new QuotePathDiscountDto(pathId, pathDiscount.PathTitle, pathDiscount.DiscountPercentage,
                     pathAmount.Amount, pathDiscount.Applies, pathDiscount.MissingBookIds)
-                : null));
+                : null,
+            // TRY per USD behind these lira amounts; null when priced in dollars.
+            prices.IsConverted ? prices.TryPerUsd : null));
     }
 }

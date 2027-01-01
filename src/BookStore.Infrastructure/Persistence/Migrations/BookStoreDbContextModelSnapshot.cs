@@ -1237,6 +1237,10 @@ namespace BookStore.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DeliveredAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<decimal?>("ExchangeRate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<string>("GiftMessage")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");

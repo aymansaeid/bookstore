@@ -45,7 +45,7 @@ public sealed class LoyaltyReader(
         var orders = await orderRepository.ListByCustomerIdAsync(customerId, ct);
         var pending = orders
             .Where(order => order.Status is OrderStatus.Paid or OrderStatus.Shipped)
-            .Sum(order => LoyaltyCalculator.PointsFor(order.Subtotal.Amount - order.DiscountAmount.Amount, o.CurrencyPerPoint));
+            .Sum(order => LoyaltyCalculator.PointsFor(order.InBaseCurrency(order.MerchandisePaid), o.CurrencyPerPoint));
 
         var next = o.NextTier(earned);
 

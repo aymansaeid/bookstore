@@ -3,12 +3,14 @@ using BookStore.Application.Abstractions.Messaging;
 using BookStore.Application.Abstractions.Payments;
 using BookStore.Application.Abstractions.Repositories;
 using BookStore.Application.Common;
+using BookStore.Application.Currencies;
 using BookStore.Application.Legal;
 using BookStore.Application.Payments;
 using BookStore.Application.Returns;
 using BookStore.Domain.Books;
 using BookStore.Domain.Common;
 using BookStore.Domain.Coupons;
+using BookStore.Domain.Currencies;
 using BookStore.Domain.Customers;
 using BookStore.Domain.Legal;
 using BookStore.Domain.Orders;
@@ -34,7 +36,8 @@ public sealed class CheckoutCartCommandHandler(
     ILogger<CheckoutCartCommandHandler> logger,
     PathDiscountCalculator pathDiscountCalculator,
     ILanguageContext languageContext,
-    LegalDocumentResolver legalResolver)
+    LegalDocumentResolver legalResolver,
+    IPriceViews priceViews)
     : ICommandHandler<CheckoutCartCommand, CheckoutCartResponse>
 {
     public async Task<Result<CheckoutCartResponse>> Handle(CheckoutCartCommand command, CancellationToken ct)
@@ -74,6 +77,14 @@ public sealed class CheckoutCartCommandHandler(
         if (!PaymentMethodPolicy.IsEnabled(paymentMethod, methodOptions))
             return Result.Failure<CheckoutCartResponse>(
                 CheckoutErrors.PaymentMethodUnavailable(paymentMethod, PaymentMethodPolicy.Disabled));
+
+        // 0e. The currency the order is priced and paid in: the body's
+        // "currency", else X-Currency / the language default. Every amount
+        // below is converted at this ONE rate, the same the quote used.
+        var priced = await priceViews.ForPaymentAsync(command.Currency, ct);
+        if (priced.IsFailure)
+            return Result.Failure<CheckoutCartResponse>(priced.Error);
+        var prices = priced.Value;
         // 0b. The checkout language: the body's "language" when sent, else
         // Accept-Language. It becomes the order's language (emails, links) and
         // decides which legal texts the buyer must accept.
@@ -180,11 +191,14 @@ public sealed class CheckoutCartCommandHandler(
 
         // 4a. Path discount, priced exactly as the path page priced it. Refuse
         // rather than silently charge more than the customer was shown.
+        // Unit prices in the order's currency, converted once: exactly the
+        // numbers on the cards and in the quote.
+        var unitPrices = lineData.ToDictionary(l => l.Book.Id, l => prices.Convert(l.Book.Price));
         var subtotal = lineData.Aggregate(
-            Money.Zero(store.Currency), (sum, l) => sum.Add(l.Book.Price.MultiplyBy(l.Quantity)));
+            Money.Zero(prices.Currency), (sum, l) => sum.Add(unitPrices[l.Book.Id].MultiplyBy(l.Quantity)));
 
         var pathDiscount = await pathDiscountCalculator.CalculateAsync(
-            command.ReadingPathId, customer?.Id, lineData.Select(l => l.Book.Id).ToHashSet(), store.Currency, ct);
+            command.ReadingPathId, customer?.Id, lineData.Select(l => l.Book.Id).ToHashSet(), prices, ct);
 
         if (command.ReadingPathId is not null && !pathDiscount.Applies)
             return Result.Failure<CheckoutCartResponse>(CheckoutErrors.PathDiscountNotApplicable(
@@ -193,7 +207,7 @@ public sealed class CheckoutCartCommandHandler(
         // 4b. Coupon on what's left after the path discount; shipping from what's
         // left after both.
         var afterPath = subtotal.Subtract(pathDiscount.Amount);
-        var merchandiseTotal = afterPath.Subtract(CheckoutPricing.Discount(coupon, afterPath));
+        var merchandiseTotal = afterPath.Subtract(CheckoutPricing.Discount(coupon, afterPath, prices));
 
         var zone = isPickup ? null : await shippingZoneRepository.GetByCountryCodeAsync(countryCode, ct);
         if (!isPickup && zone is null)
@@ -201,7 +215,7 @@ public sealed class CheckoutCartCommandHandler(
 
         var requestedMethod = (command.ShippingMethod ?? CheckoutPricing.StandardCode).Trim().ToLowerInvariant();
         var shippingChoice = CheckoutPricing
-            .ShippingOptions(zone, merchandiseTotal, store.Pickup, countryCode, orderLanguage)
+            .ShippingOptions(zone, merchandiseTotal, store.Pickup, countryCode, prices, orderLanguage)
             .FirstOrDefault(o => o.Code == requestedMethod);
 
         if (shippingChoice is null)
@@ -235,27 +249,31 @@ public sealed class CheckoutCartCommandHandler(
 
         // 7. Build the order.
         var order = Order.Create(
-            customerEmail, address, store.Currency,
+            customerEmail, address, prices.Currency,
             command.IdempotencyKey, requiredTermsVersion, command.ClientIp);
 
         order.SetLanguage(orderLanguage);
+
+        // A lira order remembers its rate: reports and loyalty count it in dollars.
+        if (prices.IsConverted && prices.Currency == CurrencyCodes.Try && prices.TryPerUsd is { } rate)
+            order.SetExchangeRate(rate);
 
         if (customer is not null)
             order.AssignToCustomer(customer.Id);
 
         foreach (var (book, quantity) in lineData)
-            order.AddLine(book.Id, book.Title, quantity, book.Price);
+            order.AddLine(book.Id, book.Title, quantity, unitPrices[book.Id]);
 
         if (pathDiscount.Applies)
             order.ApplyPathDiscount(pathDiscount.ReadingPathId!.Value, pathDiscount.Amount);
 
         if (coupon is not null)
-            order.ApplyDiscount(coupon.Code, coupon.CalculateDiscount(order.Subtotal.Subtract(order.PathDiscountAmount)));
+            order.ApplyDiscount(coupon.Code, CheckoutPricing.Discount(coupon, order.Subtotal.Subtract(order.PathDiscountAmount), prices));
 
         order.SetShippingMethod(shippingChoice.Code, shippingChoice.DisplayName, shippingChoice.Price);
 
         if (command.GiftWrap)
-            order.AddGiftWrap(Money.From(store.GiftWrap.Fee, store.Currency), command.GiftMessage);
+            order.AddGiftWrap(CheckoutPricing.GiftWrapFee(store.GiftWrap, prices), command.GiftMessage);
 
         // The exact text this buyer saw, filled in with this order's details,
         // rendered in each document's own language.
@@ -274,7 +292,7 @@ public sealed class CheckoutCartCommandHandler(
         if (paymentMethod.IsManual())
         {
             var availability = PaymentMethodPolicy.Check(
-                paymentMethod, order.ShippingAddress.CountryCode, order.Total.Amount, methodOptions);
+                paymentMethod, order.ShippingAddress.CountryCode, order.Total.Amount, order.Total.Currency, methodOptions);
 
             Error? refusal = !availability.Available
                 ? CheckoutErrors.PaymentMethodUnavailable(paymentMethod, availability.UnavailableReason!)

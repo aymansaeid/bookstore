@@ -166,8 +166,10 @@ public static class DependencyInjection
                 "PaymentMethods: switch on at least one payment method.")
             .Validate(o => o.TransferHoldHours is >= 1 and <= 168,
                 "PaymentMethods:TransferHoldHours must be between 1 and 168.")
-            .Validate(o => !o.BankTransferEnabled || !string.IsNullOrWhiteSpace(o.BankAccount.Iban),
-                "PaymentMethods:BankAccount:Iban is required while bank transfer is on.")
+            .Validate(o => !o.BankTransferEnabled || o.BankAccounts.Values.Any(a => !string.IsNullOrWhiteSpace(a.Iban)),
+                "PaymentMethods:BankAccounts needs at least one IBAN while bank transfer is on.")
+            .Validate(o => o.BankAccounts.Keys.All(k => CurrencyCodes.TryNormalize(k, out _)),
+                "PaymentMethods:BankAccounts keys must be USD or TRY.")
             .Validate(o => string.IsNullOrWhiteSpace(o.WhatsAppNumber) || Regex.IsMatch(o.WhatsAppNumber.Trim(), @"^\d{10,15}$"),
                 "PaymentMethods:WhatsAppNumber: digits only, with the country code (905551234567).")
             .ValidateOnStart();

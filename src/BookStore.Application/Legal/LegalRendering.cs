@@ -1,4 +1,5 @@
-﻿using BookStore.Application.Common;
+﻿using BookStore.Domain.Currencies;
+using BookStore.Application.Common;
 using BookStore.Domain.Legal;
 using BookStore.Domain.Orders;
 using Markdig;
@@ -123,8 +124,8 @@ public static partial class LegalTemplateRenderer
             _ => CultureInfo.GetCultureInfo("ar-EG")
         };
 
-        // Lira as ₺, the way the store shows prices; other currencies by code.
-        var currency = c.Currency == "TRY" ? "₺" : c.Currency;
+        // ₺ and $, the way the store shows prices; other currencies by code.
+        var currency = CurrencyCodes.Symbol(c.Currency);
         string Money(decimal? amount) => amount is { } a ? $"{a.ToString("N2", culture)} {currency}" : "—";
         var labels = Labels.For(c.Language);
 

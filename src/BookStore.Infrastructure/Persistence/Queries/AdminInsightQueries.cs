@@ -18,7 +18,12 @@ public sealed class AdminInsightQueries(BookStoreDbContext dbContext) : IAdminIn
         // and grouping by Istanbul day is simpler and exact there.
         var paid = await dbContext.Orders.AsNoTracking()
             .Where(o => sold.Contains(o.Status) && o.PaidAtUtc >= fromUtc && o.PaidAtUtc <= toUtc)
-            .Select(o => new { PaidAtUtc = o.PaidAtUtc!.Value, Total = o.Total.Amount })
+            // In dollars at each order's own rate: one currency per chart.
+            .Select(o => new
+            {
+                PaidAtUtc = o.PaidAtUtc!.Value,
+                Total = o.ExchangeRate == null ? o.Total.Amount : Math.Round(o.Total.Amount / o.ExchangeRate.Value, 2)
+            })
             .ToListAsync(ct);
 
         var deliveries = await dbContext.Orders.AsNoTracking()
@@ -31,9 +36,18 @@ public sealed class AdminInsightQueries(BookStoreDbContext dbContext) : IAdminIn
             .Select(r => r.RequestedAtUtc)
             .ToListAsync(ct);
 
-        var refunds = await dbContext.ReturnRequests.AsNoTracking()
-            .Where(r => r.Status == ReturnStatus.Completed && r.CompletedAtUtc >= fromUtc && r.CompletedAtUtc <= toUtc)
-            .Select(r => new { CompletedAtUtc = r.CompletedAtUtc!.Value, Amount = r.RefundAmount.Amount })
+        // A refund is in its order's currency: converted at that order's rate.
+        var refunds = await (
+                from r in dbContext.ReturnRequests.AsNoTracking()
+                join o in dbContext.Orders.AsNoTracking() on r.OrderId equals o.Id
+                where r.Status == ReturnStatus.Completed && r.CompletedAtUtc >= fromUtc && r.CompletedAtUtc <= toUtc
+                select new
+                {
+                    CompletedAtUtc = r.CompletedAtUtc!.Value,
+                    Amount = o.ExchangeRate == null
+                        ? r.RefundAmount.Amount
+                        : Math.Round(r.RefundAmount.Amount / o.ExchangeRate.Value, 2)
+                })
             .ToListAsync(ct);
 
         return new KpiRawData(
