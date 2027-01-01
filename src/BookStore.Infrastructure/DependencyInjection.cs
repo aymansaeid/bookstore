@@ -8,6 +8,7 @@ using BookStore.Application.Abstractions.Repositories;
 using BookStore.Application.Abstractions.Reviews.Queries;
 using BookStore.Application.Abstractions.Storage;
 using BookStore.Application.Assistant;
+using BookStore.Application.Books.MachineTranslation;
 using BookStore.Application.Payments;
 using BookStore.Infrastructure.Assistant;
 using BookStore.Infrastructure.Auth;
@@ -257,6 +258,20 @@ public static class DependencyInjection
 
         services.AddScoped<IAiConversationRepository, AiConversationRepository>();
         services.AddScoped<IAssistantUsageQueries, AssistantUsageQueries>();
+
+        services.AddOptions<MachineTranslationOptions>()
+            .Bind(configuration.GetSection(MachineTranslationOptions.SectionName))
+            .Validate(o => o.MonthlyBudgetUsd is >= 0 and <= 1000, "MachineTranslation:MonthlyBudgetUsd must be between 0 and 1000.")
+            .Validate(o => o.MaxOutputTokens is >= 1024 and <= 16000, "MachineTranslation:MaxOutputTokens must be between 1024 and 16000.")
+            .Validate(o => o.WorkerIdleSeconds is >= 5 and <= 3600, "MachineTranslation:WorkerIdleSeconds must be between 5 and 3600.")
+            .Validate(o => o.WorkerDelayMilliseconds is >= 0 and <= 60000, "MachineTranslation:WorkerDelayMilliseconds must be between 0 and 60000.")
+            .Validate(o => o.BulkApplyMax is >= 1 and <= 1000, "MachineTranslation:BulkApplyMax must be between 1 and 1000.")
+            .ValidateOnStart();
+
+        services.AddScoped<IAiUsageLedger, AiUsageLedger>();
+        services.AddScoped<IBookTranslationDraftRepository, BookTranslationDraftRepository>();
+        services.AddScoped<IBookTranslationDraftQueries, BookTranslationDraftQueries>();
+        services.AddHostedService<BookTranslationWorker>();
 
         var assistantProvider = configuration.GetSection(AssistantOptions.SectionName)
             .GetValue<AiProviderKind?>(nameof(AssistantOptions.Provider)) ?? AiProviderKind.Claude;
