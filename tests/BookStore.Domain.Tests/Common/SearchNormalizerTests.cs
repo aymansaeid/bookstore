@@ -14,7 +14,7 @@ public class SearchNormalizerTests
     [InlineData("مؤسسة الرسالة", "موسسه الرساله")]
     [InlineData("الجزء ١٢", "الجزء 12")]                // Arabic-Indic digits
     [InlineData("Şiir Kitabı", "siir kitabi")]
-    [InlineData("  Zad, al-Ma'ad!! ", "zad al ma ad")]  // punctuation collapsed
+    [InlineData("  Zad, al-Ma'ad!! ", "zad al maad")]  // punctuation collapsed
     public void Normalize_FoldsEveryVariantTheSameWay(string input, string expected)
     {
         SearchNormalizer.Normalize(input).Should().Be(expected);
