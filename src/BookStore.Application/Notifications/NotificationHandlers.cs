@@ -6,8 +6,10 @@ using BookStore.Application.Abstractions.Storage;
 using BookStore.Application.Books;
 using BookStore.Application.Catalog;
 using BookStore.Application.Common;
+using BookStore.Application.Currencies;
 using BookStore.Domain.Books;
 using BookStore.Domain.Common;
+using BookStore.Domain.Currencies;
 using BookStore.Domain.Notifications;
 using FluentValidation;
 
@@ -30,7 +32,8 @@ public sealed class GetNotificationsQueryHandler(
     IBookRepository bookRepository,
     IMuhaqqiqRepository muhaqqiqRepository,
     IFileStorage fileStorage,
-    ILanguageContext languageContext)
+    ILanguageContext languageContext,
+    IPriceViews priceViews)
     : IQueryHandler<GetNotificationsQuery, NotificationsPageDto>
 {
     public async Task<Result<NotificationsPageDto>> Handle(GetNotificationsQuery query, CancellationToken ct)
@@ -52,8 +55,12 @@ public sealed class GetNotificationsQueryHandler(
             ? new Dictionary<int, Domain.Catalog.Muhaqqiq>()
             : (await muhaqqiqRepository.ListByIdsAsync(muhaqqiqIds, ct)).ToDictionary(m => m.Id);
 
+        // A price drop is shown in the reader's currency, at today's rate.
+        var prices = await priceViews.ForRequestAsync(ct);
+
         var items = page.Items.Select(n =>
         {
+            var priceCurrency = n.Currency is { } c && CurrencyCodes.TryNormalize(c, out var code) ? code : null;
             var book = n.BookId is { } bookId ? books.GetValueOrDefault(bookId) : null;
             var muhaqqiq = n.MuhaqqiqId is { } muhaqqiqId ? muhaqqiqs.GetValueOrDefault(muhaqqiqId) : null;
 
@@ -66,7 +73,9 @@ public sealed class GetNotificationsQueryHandler(
                 n.OrderNumber, n.MuhaqqiqId,
                 muhaqqiq is null ? n.MuhaqqiqName : muhaqqiq.NameIn(language),
                 n.MuhaqqiqSlug,
-                n.OldPrice, n.NewPrice, n.Currency,
+                priceCurrency is null ? n.OldPrice : prices.Convert(n.OldPrice, priceCurrency),
+                priceCurrency is null ? n.NewPrice : prices.Convert(n.NewPrice, priceCurrency),
+                priceCurrency is null ? n.Currency : prices.Currency,
                 n.BookTitle);
         }).ToList();
 

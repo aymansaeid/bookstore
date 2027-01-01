@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using BookStore.Application.Currencies;
+using System.Globalization;
 using System.Text;
 using BookStore.Application.Abstractions.Repositories;
 using BookStore.Application.Common;
@@ -21,7 +22,8 @@ public sealed class AssistantPromptBuilder(
     LibraryReader libraryReader,
     IOptions<StoreOptions> storeOptions,
     IOptions<PaymentMethodOptions> paymentMethodOptions,
-    IOptions<ReturnOptions> returnOptions)
+    IOptions<ReturnOptions> returnOptions,
+    IPriceViews priceViews)
 {
     private const int MaxOwnedBooksListed = 40;
 
@@ -41,7 +43,8 @@ public sealed class AssistantPromptBuilder(
           (topic, level, budget, edition, gift).
         - If nothing suitable is found, say so plainly. Try up to 3 searches (other words, a parent category, fewer
           filters) before giving up. Never suggest a book the shop does not have.
-        - Prices are in Turkish lira (₺). Mention a price or stock only exactly as a tool returned it.
+        - Tools return prices in the customer's currency (see "This conversation"). Mention a price or stock only
+          exactly as a tool returned it, with its currency. Never convert between currencies yourself.
         - Shipping, payment, returns and pickup: answer only from SHOP FACTS below or get_shipping_info.
         - You cannot see orders or accounts. For order status, point to the order tracking page. Never ask for an
           email, phone number, address or payment details.
@@ -86,15 +89,16 @@ public sealed class AssistantPromptBuilder(
         if (store.Pickup.Enabled)
             sb.AppendLine($"- Free pickup from the shop: {store.Pickup.Name}, {store.Pickup.AddressLine1}, {store.Pickup.City}.");
         if (store.GiftWrap.Enabled)
-            sb.AppendLine($"- Gift wrap with a card: {Money(store.GiftWrap.Fee)} ₺.");
+            sb.AppendLine("- Gift wrap with a card is available at checkout (fee under \"This conversation\").");
 
-        sb.AppendLine("- Shipping zones (standard delivery; use get_shipping_info for a specific country):");
+        // No prices here: this block is cached for everyone, prices depend on the
+        // customer's currency and the day's rate. get_shipping_info has them.
+        sb.AppendLine("- Shipping zones (standard delivery; prices and free-shipping threshold: get_shipping_info):");
         foreach (var zone in (await shippingZoneRepository.ListAsync(includeInactive: false, ct)).OrderBy(z => z.Name))
         {
-            var days = zone.StandardMinDays is { } min && zone.StandardMaxDays is { } max ? $", {min}–{max} days" : "";
-            var free = zone.FreeShippingThreshold is { } t ? $", free from {Money(t)} {zone.FlatRate.Currency}" : "";
-            sb.AppendLine($"  - {zone.Name} ({string.Join(" ", zone.CountryCodes.OrderBy(c => c))}): "
-                          + $"{Money(zone.FlatRate.Amount)} {zone.FlatRate.Currency}{free}{days}");
+            var days = zone.StandardMinDays is { } min && zone.StandardMaxDays is { } max ? $": {min}–{max} days" : "";
+            var free = zone.FreeShippingThreshold is not null ? ", free above a books total" : "";
+            sb.AppendLine($"  - {zone.Name} ({string.Join(" ", zone.CountryCodes.OrderBy(c => c))}){days}{free}");
         }
 
         sb.AppendLine().AppendLine("## CATEGORIES (slug — name)");
@@ -126,6 +130,12 @@ public sealed class AssistantPromptBuilder(
         var sb = new StringBuilder("## This conversation\n");
 
         sb.AppendLine($"Today: {nowUtc:yyyy-MM-dd}.");
+
+        var prices = await priceViews.ForRequestAsync(ct);
+        sb.AppendLine($"The customer sees prices in {prices.Currency} ({prices.Symbol}); every tool price is in {prices.Currency}.");
+        var giftWrap = storeOptions.Value.GiftWrap;
+        if (giftWrap.Enabled)
+            sb.AppendLine($"Gift wrap fee: {Money(prices.FromBase(giftWrap.Fee))} {prices.Symbol}.");
         sb.AppendLine(language switch
         {
             "en" => "Reply in English.",
@@ -142,7 +152,7 @@ public sealed class AssistantPromptBuilder(
 
             sb.Append("Signed-in reader.");
             if (customer.ReadingLevel is { } level) sb.Append($" Level: {level}.");
-            if (customer.MonthlyBudget is { } budget) sb.Append($" Monthly book budget: {Money(budget)} ₺.");
+            if (customer.MonthlyBudget is { } budget) sb.Append($" Monthly book budget: {Money(budget)} {prices.Symbol}.");
             if (interests.Count > 0) sb.Append($" Interests: {string.Join("، ", interests)}.");
             sb.AppendLine();
 

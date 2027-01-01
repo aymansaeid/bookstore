@@ -1,4 +1,5 @@
-﻿using System.Text.Encodings.Web;
+﻿using BookStore.Application.Currencies;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using BookStore.Application.Abstractions.Repositories;
 using BookStore.Application.Catalog.Search;
@@ -26,7 +27,8 @@ public sealed class AssistantToolbox(
     IBookRepository bookRepository,
     IReadingPathRepository readingPathRepository,
     IShippingZoneRepository shippingZoneRepository,
-    IOptions<PaymentMethodOptions> paymentMethodOptions)
+    IOptions<PaymentMethodOptions> paymentMethodOptions,
+    IPriceViews priceViews)
 {
     private const int SearchPageSize = 8;
 
@@ -125,6 +127,7 @@ public sealed class AssistantToolbox(
             return Error("No book with that id is sold here.");
 
         session.SeenBookIds.Add(book.Id);
+        var prices = await priceViews.ForRequestAsync(ct);
 
         IReadOnlyList<Book> otherEditions = [];
         if (book.EditionGroupId is { } groupId)
@@ -147,8 +150,8 @@ public sealed class AssistantToolbox(
             volumes = book.Volumes,
             level = book.Level?.ToString(),
             edition = book.EditionLabel,
-            price = book.Price.Amount,
-            currency = book.Price.Currency,
+            price = prices.Convert(book.Price.Amount, book.Price.Currency),
+            currency = prices.Currency,
             inStock = book.AvailableToSell > 0,
             highlights = book.Highlights.ToList(),
             description = Shorten(book.Description, 1500),
@@ -158,7 +161,7 @@ public sealed class AssistantToolbox(
                 marker = BookMarkers.Marker(e.Id),
                 edition = e.EditionLabel,
                 volumes = e.Volumes,
-                price = e.Price.Amount,
+                price = prices.Convert(e.Price.Amount, e.Price.Currency),
                 inStock = e.AvailableToSell > 0
             }).ToList()
         });
@@ -184,9 +187,12 @@ public sealed class AssistantToolbox(
         foreach (var id in books.Keys)
             session.SeenBookIds.Add(id);
 
+        var prices = await priceViews.ForRequestAsync(ct);
+
         return Serialize(new
         {
             slug = path.Slug.Value,
+            currency = prices.Currency,
             title = path.Title,
             description = path.Description,
             level = path.Level.ToString(),
@@ -200,7 +206,7 @@ public sealed class AssistantToolbox(
                     stage = s.StageNumber,
                     marker = b is null ? null : BookMarkers.Marker(b.Id),
                     title = b?.Title,
-                    price = b?.Price.Amount,
+                    price = b is null ? (decimal?)null : prices.Convert(b.Price.Amount, b.Price.Currency),
                     inStock = b is null ? (bool?)null : b.AvailableToSell > 0,
                     why = s.Reason,
                     weeks = s.EstimatedWeeks
@@ -221,6 +227,8 @@ public sealed class AssistantToolbox(
 
         var methods = paymentMethodOptions.Value;
         var cod = PaymentMethodPolicy.Check(PaymentMethod.CashOnDelivery, code, null, methods);
+        var prices = await priceViews.ForRequestAsync(ct);
+        var zoneCurrency = zone.FlatRate.Currency;
 
         return Serialize(new
         {
@@ -228,15 +236,15 @@ public sealed class AssistantToolbox(
             shipsHere = true,
             standard = new
             {
-                price = zone.FlatRate.Amount,
-                currency = zone.FlatRate.Currency,
+                price = prices.Convert(zone.FlatRate.Amount, zoneCurrency),
+                currency = prices.Currency,
                 carrier = zone.StandardCarrier,
                 minDays = zone.StandardMinDays,
                 maxDays = zone.StandardMaxDays
             },
-            freeStandardShippingFromBooksTotal = zone.FreeShippingThreshold,
+            freeStandardShippingFromBooksTotal = prices.Convert(zone.FreeShippingThreshold, zoneCurrency),
             otherOptions = zone.Options.OrderBy(o => o.DisplayOrder)
-                .Select(o => new { name = o.Name, price = o.Price, minDays = o.MinDays, maxDays = o.MaxDays })
+                .Select(o => new { name = o.Name, price = prices.Convert(o.Price, zoneCurrency), minDays = o.MinDays, maxDays = o.MaxDays })
                 .ToList(),
             bankTransfer = methods.BankTransferEnabled,
             cashOnDelivery = cod.Available
@@ -259,7 +267,7 @@ public sealed class AssistantToolbox(
                   "query":{"type":"string","description":"Search words, e.g. شرح الأربعين النووية. Optional."},
                   "category":{"type":"string","description":"A category slug from the CATEGORIES list."},
                   "level":{"type":"string","enum":{{levels}} },
-                  "max_price":{"type":"number","description":"Highest price in Turkish lira."},
+                  "max_price":{"type":"number","description":"Highest price, in the customer's currency (the currency the tools return)."},
                   "in_stock_only":{"type":"boolean"}
                 } }
                 """),

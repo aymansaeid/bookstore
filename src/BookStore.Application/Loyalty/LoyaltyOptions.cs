@@ -8,8 +8,9 @@ public sealed class LoyaltyOptions
 
     public bool Enabled { get; init; } = true;
 
-    /// 10 = one point per 10 ₺ of books actually paid.
-    public decimal CurrencyPerPoint { get; init; } = 10m;
+    /// In the base currency (Store:Currency, USD): 0.2 = one point per $0.20
+    /// of books actually paid (about 10 ₺).
+    public decimal CurrencyPerPoint { get; init; } = 0.2m;
 
     /// Points EARNED in the last 12 months needed for each tier.
     public int SilverFromPoints { get; init; } = 200;

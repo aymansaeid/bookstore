@@ -2,6 +2,7 @@
 using BookStore.Domain.Books;
 using BookStore.Domain.Common;
 using BookStore.Domain.ReadingPaths;
+using BookStore.Domain.Currencies;
 
 namespace BookStore.Application.ReadingPaths;
 
@@ -38,13 +39,15 @@ public sealed record AdminReadingPathDto(
 public static class PathPricing
 {
     /// The ONE place a path's price is computed. P3b's checkout uses it too.
-    public static PathPricingDto Calculate(IEnumerable<Book> books, int discountPercentage, string currency)
+    /// Each book is converted to the shown currency first, then summed, so the
+    /// path total equals the sum of the prices on the cards.
+    public static PathPricingDto Calculate(IEnumerable<Book> books, int discountPercentage, PriceView prices)
     {
-        var total = books.Aggregate(Money.Zero(currency), (sum, b) => sum.Add(b.Price));
-        var discount = total.PercentageOf(discountPercentage);
+        var total = books.Aggregate(Money.Zero(prices.Currency), (sum, b) => sum.Add(prices.Convert(b.Price)));
+        var discount = prices.PercentOff(total, discountPercentage);
         var discounted = total.Subtract(discount);
 
-        return new PathPricingDto(total.Amount, discountPercentage, discounted.Amount, discount.Amount, currency);
+        return new PathPricingDto(total.Amount, discountPercentage, discounted.Amount, discount.Amount, prices.Currency);
     }
 }
 

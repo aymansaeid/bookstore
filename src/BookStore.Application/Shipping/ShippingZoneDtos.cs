@@ -1,4 +1,5 @@
-﻿using BookStore.Domain.Common;
+﻿using BookStore.Domain.Currencies;
+using BookStore.Domain.Common;
 using BookStore.Domain.Shipping;
 using System.Globalization;
 
@@ -30,9 +31,13 @@ public static class ShippingZoneMappings
                 .ToList(),
         z.CompleteTranslationLanguages().Codes());
 
-    public static IEnumerable<PublicShippingRateDto> ToPublicRates(this ShippingZone z) =>
+    /// In the customer's currency: the flat rate and the free-shipping
+    /// threshold are converted the same way as book prices.
+    public static IEnumerable<PublicShippingRateDto> ToPublicRates(this ShippingZone z, PriceView prices) =>
         z.CountryCodes.Select(code => new PublicShippingRateDto(
-            code, CountryCodes.GetEnglishName(code), z.FlatRate.Amount, z.FlatRate.Currency, z.FreeShippingThreshold));
+            code, CountryCodes.GetEnglishName(code),
+            prices.Convert(z.FlatRate.Amount, z.FlatRate.Currency), prices.Currency,
+            prices.Convert(z.FreeShippingThreshold, z.FlatRate.Currency)));
 }
 
 public static class CountryCodes

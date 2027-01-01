@@ -3,6 +3,7 @@ using BookStore.Application.Library;
 using BookStore.Application.ReadingPaths;
 using BookStore.Domain.Books;
 using BookStore.Domain.Common;
+using BookStore.Domain.Currencies;
 using BookStore.Domain.ReadingPaths;
 
 namespace BookStore.Application.Orders.Checkout;
@@ -44,7 +45,8 @@ public static class PathDiscountRules
         if (missing.Count > 0)
             return Fail(path, currency, PathIncomplete, missing);
 
-        var pricing = PathPricing.Calculate(required, path.DiscountPercentage, currency);
+        // C-2 passes the order's PriceView; until then the order is in the base currency.
+        var pricing = PathPricing.Calculate(required, path.DiscountPercentage, PriceView.Identity(currency));
 
         return new PathDiscountResult(
             path.Id, path.Title, path.DiscountPercentage, Money.From(pricing.Savings, currency), null, []);

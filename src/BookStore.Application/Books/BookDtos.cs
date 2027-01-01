@@ -3,6 +3,7 @@ using BookStore.Application.Catalog;
 using BookStore.Application.Reviews;
 using BookStore.Domain.Books;
 using BookStore.Domain.Common;
+using BookStore.Domain.Currencies;
 
 namespace BookStore.Application.Books;
 
@@ -56,6 +57,7 @@ public static class BookMappings
     public static PublicBookDto ToPublicDto(
      this Book b,
      IFileStorage storage,
+     PriceView prices,
      RatingSnapshot? rating = null,
      TaxonomyLookup? taxonomy = null,
      BookPageExtras? extras = null,
@@ -64,18 +66,19 @@ public static class BookMappings
     {
         var lookup = taxonomy ?? TaxonomyLookup.Empty;
         var text = b.TextIn(language ?? lookup.ContentLanguage);
+        var shown = ShownPrices.Of(b, prices);
 
         return new PublicBookDto(
             b.Id, b.Slug.Value, text.Title, text.Subtitle, text.Author, b.Isbn, text.Description,
             b.Format.ToString(), b.PageCount, b.Language, b.Publisher, b.PublicationDate,
             b.Dimensions.WeightGrams, b.Dimensions.HeightMm, b.Dimensions.WidthMm, b.Dimensions.DepthMm,
-            b.Price.Amount, b.Price.Currency, b.AvailableToSell > 0,
+            shown.Price, prices.Currency, b.AvailableToSell > 0,
             CoverUrl(b, storage),
             b.OrderedImages.Select(i => i.ToDto(storage)).ToList(),
             rating?.AverageRating, rating?.ReviewCount ?? 0,
             lookup.CategoryFor(b), lookup.MuhaqqiqsFor(b),
             b.Level, b.Volumes,
-            b.SavingsAmount is null ? null : b.CompareAtPrice, b.SavingsAmount, b.SavingsPercent,
+            shown.OldPrice, shown.Savings, shown.OldPrice is null ? null : b.SavingsPercent,
             b.InstallmentsAllowed, text.Highlights, BadgeNames(b.Badges),
             text.EditionLabel,
             extras?.Editions, extras?.Related,
@@ -85,13 +88,14 @@ public static class BookMappings
     }
 
     public static BookSummaryDto ToSummaryDto(
-        this Book b, IFileStorage storage, RatingSnapshot? rating, Language language = Language.Ar)
+        this Book b, IFileStorage storage, PriceView prices, RatingSnapshot? rating, Language language = Language.Ar)
     {
         var text = b.TextIn(language);
+        var shown = ShownPrices.Of(b, prices);
 
         return new BookSummaryDto(
             b.Id, b.Slug.Value, text.Title, text.Author, text.EditionLabel, b.Volumes,
-            b.Price.Amount, b.SavingsAmount is null ? null : b.CompareAtPrice, b.Price.Currency,
+            shown.Price, shown.OldPrice, prices.Currency,
             b.AvailableToSell > 0, CoverUrl(b, storage), rating?.AverageRating, rating?.ReviewCount ?? 0,
             CoverSrcSet(b, storage),
             b.Title, b.TransliteratedTitle);
@@ -156,4 +160,21 @@ public static class BookMappings
             .Where(flag => flag != BookBadges.None && badges.HasFlag(flag))
             .Select(flag => flag.ToString())
             .ToList();
+}
+
+/// A book's price, "was" price and saving in the customer's currency.
+/// Each is converted once; the saving is the difference of the two shown
+/// numbers, so "was 600, now 541, save 59" always adds up.
+public readonly record struct ShownPrices(decimal Price, decimal? OldPrice, decimal? Savings)
+{
+    public static ShownPrices Of(Book b, PriceView prices)
+    {
+        var price = prices.Convert(b.Price.Amount, b.Price.Currency);
+        var old = b.SavingsAmount is null ? null : prices.Convert(b.CompareAtPrice, b.Price.Currency);
+
+        // Rounding can make a tiny saving vanish: then there is no "was" price.
+        return old is { } o && o > price
+            ? new ShownPrices(price, o, o - price)
+            : new ShownPrices(price, null, null);
+    }
 }

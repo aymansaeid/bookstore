@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using BookStore.Domain.Books;
 
 namespace BookStore.Application.Books.Import;
@@ -26,8 +26,8 @@ public static class BookImportColumns
         new(BookImportColumn.Muhaqqiqs, "المحققون", false,
             "إذا كانوا أكثر من واحد فافصل بينهم بـ «،». الاسم الجديد يُضاف إلى قائمة المحققين تلقائياً.", 28),
         new(BookImportColumn.Category, "القسم", false, "اختر من القائمة. تُضاف الأقسام من لوحة الإدارة أولاً.", 26),
-        new(BookImportColumn.Price, "السعر", true, "بالليرة التركية.", 11),
-        new(BookImportColumn.CompareAtPrice, "السعر قبل الخصم", false, "فقط إذا كان هناك خصم، ويجب أن يكون أعلى من السعر.", 14),
+        new(BookImportColumn.Price, "السعر", true, "بالدولار الأمريكي ($). يظهر للزبون بالليرة حسب سعر الصرف تلقائياً.", 11),
+        new(BookImportColumn.CompareAtPrice, "السعر قبل الخصم", false, "بالدولار. فقط إذا كان هناك خصم، ويجب أن يكون أعلى من السعر.", 14),
         new(BookImportColumn.Stock, "الكمية", true, "عدد النسخ الموجودة لديكم الآن.", 10),
         new(BookImportColumn.Format, "التجليد", false, "اختر من القائمة. الافتراضي: مجلد.", 16),
         new(BookImportColumn.PageCount, "عدد الصفحات", true, "مجموع صفحات كل المجلدات.", 12),
@@ -117,11 +117,19 @@ public static class BookImportColumns
         _ => null
     };
 
+    /// Prices are kept in dollars: a price cell written in lira ("540 TL",
+    /// "₺540") is refused rather than stored as $540.
+    public static bool MentionsLira(string text) =>
+        text.Contains('₺') || text.Contains("TL", StringComparison.OrdinalIgnoreCase)
+        || text.Contains("TRY", StringComparison.OrdinalIgnoreCase) || text.Contains("ليرة");
+
     /// Arabic-Indic digits to 0-9, and "1.250,50" or "1,250.50" to a number.
     public static decimal? ParseNumber(string text)
     {
         var s = ToAsciiDigits(text).Replace("₺", "").Replace("TL", "", StringComparison.OrdinalIgnoreCase)
-            .Replace("TRY", "", StringComparison.OrdinalIgnoreCase).Replace(" ", "").Replace("\u00A0", "")
+            .Replace("TRY", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("$", "").Replace("USD", "", StringComparison.OrdinalIgnoreCase)
+            .Replace(" ", "").Replace("\u00A0", "")
             .Replace('٫', '.').Replace('٬', ',');
         if (s.Length == 0)
             return null;

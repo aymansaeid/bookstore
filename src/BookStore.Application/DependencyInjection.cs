@@ -13,6 +13,7 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using BookStore.Application.Assistant;
 using BookStore.Application.Books.MachineTranslation;
+using BookStore.Application.Currencies;
 
 namespace BookStore.Application;
 
@@ -61,6 +62,9 @@ public static class DependencyInjection
         services.AddScoped<AssistantBookCards>();
 
         services.AddScoped<BookTranslator>();
+
+        services.AddScoped<IExchangeRates, ExchangeRates>();
+        services.AddScoped<IPriceViews, PriceViews>();
 
 
         return services;

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using BookStore.Application.Books.Import;
 using ClosedXML.Excel;
 
@@ -164,6 +164,12 @@ public sealed class ClosedXmlBookSpreadsheet : IBookSpreadsheet
             var text = cell.GetString().Trim();
             if (text.Length == 0)
                 return null;
+
+            if (column is BookImportColumn.Price or BookImportColumn.CompareAtPrice && BookImportColumns.MentionsLira(text))
+            {
+                errors.Add($"«{label}»: «{text}» بالليرة. الأسعار تُكتب بالدولار.");
+                return null;
+            }
 
             if (BookImportColumns.ParseNumber(text) is { } value)
                 return value;
@@ -337,7 +343,7 @@ public sealed class ClosedXmlBookSpreadsheet : IBookSpreadsheet
             categoryCount > 0
                 ? "٦. القسم: اختر من القائمة. لقسم جديد أضفه من لوحة الإدارة ثم نزّل القالب من جديد."
                 : "٦. لا توجد أقسام بعد. أضفها من لوحة الإدارة أولاً، ثم نزّل القالب من جديد لتظهر في القائمة.",
-            "٧. السعر بالليرة التركية. «السعر قبل الخصم» فقط إذا كان هناك خصم، ويجب أن يكون أعلى من السعر.",
+            "٧. السعر بالدولار الأمريكي ($)، ويظهر للزبون بالليرة حسب سعر الصرف. «السعر قبل الخصم» فقط إذا كان هناك خصم، ويجب أن يكون أعلى من السعر.",
             "٨. الوزن والمقاسات اختيارية ولا تظهر للزبون.",
             "",
             "قبل الحفظ يعرض الموقع معاينة: ما سيُضاف، وما سيُحدَّث، وأين الأخطاء مع رقم السطر.",

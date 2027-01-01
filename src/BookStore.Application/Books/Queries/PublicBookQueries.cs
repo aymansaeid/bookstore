@@ -5,6 +5,7 @@ using BookStore.Application.Abstractions.Reviews.Queries;
 using BookStore.Application.Abstractions.Storage;
 using BookStore.Application.Catalog;
 using BookStore.Application.Common;
+using BookStore.Application.Currencies;
 using BookStore.Domain.Books;
 
 namespace BookStore.Application.Books.Queries;
@@ -15,7 +16,8 @@ public sealed class GetPublicBooksQueryHandler(
     IBookRepository bookRepository,
     IReviewQueries reviewQueries,
     TaxonomyLookupLoader taxonomyLoader,
-    IFileStorage fileStorage)
+    IFileStorage fileStorage,
+    IPriceViews priceViews)
     : IQueryHandler<GetPublicBooksQuery, IReadOnlyList<PublicBookDto>>
 {
     public async Task<Result<IReadOnlyList<PublicBookDto>>> Handle(GetPublicBooksQuery query, CancellationToken ct)
@@ -23,9 +25,10 @@ public sealed class GetPublicBooksQueryHandler(
         var books = await bookRepository.ListAsync(includeInactive: false, ct);
         var ratings = await reviewQueries.GetRatingSnapshotsAsync(books.Select(b => b.Id).ToList(), ct);
         var taxonomy = await taxonomyLoader.LoadAsync(ct);
+        var prices = await priceViews.ForRequestAsync(ct);
 
         return Result.Success<IReadOnlyList<PublicBookDto>>(
-            books.Select(b => b.ToPublicDto(fileStorage, ratings.GetValueOrDefault(b.Id), taxonomy)).ToList());
+            books.Select(b => b.ToPublicDto(fileStorage, prices, ratings.GetValueOrDefault(b.Id), taxonomy)).ToList());
     }
 }
 
@@ -35,7 +38,8 @@ public sealed class BookPageAssembler(
     IReviewQueries reviewQueries,
     IReportingQueries reportingQueries,
     TaxonomyLookupLoader taxonomyLoader,
-    IFileStorage fileStorage)
+    IFileStorage fileStorage,
+    IPriceViews priceViews)
 {
     public async Task<PublicBookDto> AssembleAsync(Book book, CancellationToken ct)
     {
@@ -59,16 +63,17 @@ public sealed class BookPageAssembler(
         var allIds = editions.Select(b => b.Id).Concat(related.Select(b => b.Id)).Append(book.Id).Distinct().ToList();
         var ratings = await reviewQueries.GetRatingSnapshotsAsync(allIds, ct);
         var taxonomy = await taxonomyLoader.LoadAsync(ct);
+        var prices = await priceViews.ForRequestAsync(ct);
 
         var soldLast7Days = await reportingQueries.CountUnitsSoldAsync(book.Id, DateTimeOffset.UtcNow.AddDays(-7), ct);
 
         // Edition and related cards in the same language as the page.
         var language = taxonomy.ContentLanguage;
         var extras = new BookPageExtras(
-            editions.Select(b => b.ToSummaryDto(fileStorage, ratings.GetValueOrDefault(b.Id), language)).ToList(),
-            related.Select(b => b.ToSummaryDto(fileStorage, ratings.GetValueOrDefault(b.Id), language)).ToList());
+            editions.Select(b => b.ToSummaryDto(fileStorage, prices, ratings.GetValueOrDefault(b.Id), language)).ToList(),
+            related.Select(b => b.ToSummaryDto(fileStorage, prices, ratings.GetValueOrDefault(b.Id), language)).ToList());
 
-        return book.ToPublicDto(fileStorage, ratings.GetValueOrDefault(book.Id), taxonomy, extras, soldLast7Days);
+        return book.ToPublicDto(fileStorage, prices, ratings.GetValueOrDefault(book.Id), taxonomy, extras, soldLast7Days);
     }
 }
 

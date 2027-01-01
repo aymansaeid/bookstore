@@ -4,6 +4,7 @@ using BookStore.Application.Abstractions.Repositories;
 using BookStore.Application.Abstractions.Storage;
 using BookStore.Application.Books;
 using BookStore.Application.Common;
+using BookStore.Application.Currencies;
 using BookStore.Domain.Library;
 using FluentValidation;
 
@@ -15,7 +16,8 @@ public sealed class GetLibraryQueryHandler(
     LibraryReader libraryReader,
     IBookRepository bookRepository,
     IFileStorage fileStorage,
-    ILanguageContext languageContext)
+    ILanguageContext languageContext,
+    IPriceViews priceViews)
     : IQueryHandler<GetLibraryQuery, LibraryDto>
 {
     public async Task<Result<LibraryDto>> Handle(GetLibraryQuery query, CancellationToken ct)
@@ -27,6 +29,7 @@ public sealed class GetLibraryQueryHandler(
         // Hidden books stay on the shelf: you still own them.
         var books = (await bookRepository.ListByIdsAsync(owned.Keys.ToList(), ct)).ToDictionary(b => b.Id);
         var entriesByBook = entries.ToDictionary(e => e.BookId);
+        var prices = await priceViews.ForRequestAsync(ct);
 
         var items = owned
             .Where(kv => books.ContainsKey(kv.Key))
@@ -34,7 +37,7 @@ public sealed class GetLibraryQueryHandler(
             {
                 var entry = entriesByBook.GetValueOrDefault(kv.Key);
                 return new LibraryItemDto(
-                    books[kv.Key].ToSummaryDto(fileStorage, rating: null, languageContext.Current),
+                    books[kv.Key].ToSummaryDto(fileStorage, prices, rating: null, languageContext.Current),
                     kv.Value.Ownership,
                     entry?.ReadingStatus ?? ReadingStatus.NotStarted,
                     entry?.ProgressPercent ?? 0,
@@ -82,7 +85,8 @@ public sealed class UpdateReadingProgressCommandHandler(
     IBookRepository bookRepository,
     IUnitOfWork unitOfWork,
     IFileStorage fileStorage,
-    ILanguageContext languageContext)
+    ILanguageContext languageContext,
+    IPriceViews priceViews)
     : ICommandHandler<UpdateReadingProgressCommand, LibraryItemDto>
 {
     public async Task<Result<LibraryItemDto>> Handle(UpdateReadingProgressCommand command, CancellationToken ct)
@@ -108,8 +112,9 @@ public sealed class UpdateReadingProgressCommandHandler(
         // the unique (customer, book) index turns the loser into a clean 409.
         await unitOfWork.SaveChangesAsync(ct);
 
+        var prices = await priceViews.ForRequestAsync(ct);
         return Result.Success(new LibraryItemDto(
-            book.ToSummaryDto(fileStorage, rating: null, languageContext.Current), ownedBook.Ownership,
+            book.ToSummaryDto(fileStorage, prices, rating: null, languageContext.Current), ownedBook.Ownership,
             entry.ReadingStatus, entry.ProgressPercent, ownedBook.AcquiredAtUtc,
             entry.ReadingStatus == ReadingStatus.NotStarted ? null : entry.UpdatedAtUtc));
     }

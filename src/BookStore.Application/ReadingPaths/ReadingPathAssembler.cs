@@ -5,9 +5,11 @@ using BookStore.Application.Abstractions.Reviews.Queries;
 using BookStore.Application.Abstractions.Storage;
 using BookStore.Application.Books;
 using BookStore.Application.Common;
+using BookStore.Application.Currencies;
 using BookStore.Application.Library;
 using BookStore.Domain.Books;
 using BookStore.Domain.Common;
+using BookStore.Domain.Currencies;
 using BookStore.Domain.Library;
 using BookStore.Domain.ReadingPaths;
 using Microsoft.Extensions.Options;
@@ -25,8 +27,8 @@ public sealed class ReadingPathAssembler(
     IPathEnrollmentRepository enrollmentRepository,
     IReviewQueries reviewQueries,
     IFileStorage fileStorage,
-    IOptions<StoreOptions> storeOptions,
-    ILanguageContext languageContext)
+    ILanguageContext languageContext,
+    IPriceViews priceViews)
 {
     private const int CoversOnCard = 4;
 
@@ -36,8 +38,9 @@ public sealed class ReadingPathAssembler(
         var books = await LoadBooksAsync(paths, ct);
         var counts = await enrollmentRepository.CountPerPathAsync(ct);
         var mostChosenId = MostChosen(paths, counts);
+        var prices = await priceViews.ForRequestAsync(ct);
 
-        return paths.Select(p => Summary(p, books, counts, mostChosenId, language)).ToList();
+        return paths.Select(p => Summary(p, books, counts, mostChosenId, language, prices)).ToList();
     }
 
     public async Task<ReadingPathDto> DetailAsync(ReadingPath path, PathViewer? viewer, CancellationToken ct)
@@ -46,8 +49,9 @@ public sealed class ReadingPathAssembler(
         var books = await LoadBooksAsync([path], ct);
         var counts = await enrollmentRepository.CountPerPathAsync(ct);
         var ratings = await reviewQueries.GetRatingSnapshotsAsync(books.Keys.ToList(), ct);
+        var prices = await priceViews.ForRequestAsync(ct);
 
-        var summary = Summary(path, books, counts, MostChosen([path], counts, onlyIfTopOverall: counts), language);
+        var summary = Summary(path, books, counts, MostChosen([path], counts, onlyIfTopOverall: counts), language, prices);
         var visibleStages = VisibleStages(path, books);
 
         var finished = visibleStages
@@ -62,7 +66,7 @@ public sealed class ReadingPathAssembler(
 
         var stages = visibleStages.Select(s => new PathStageDto(
             s.StageNumber, path.ReasonIn(s, language), s.EstimatedWeeks,
-            books[s.BookId].ToSummaryDto(fileStorage, ratings.GetValueOrDefault(s.BookId), language),
+            books[s.BookId].ToSummaryDto(fileStorage, prices, ratings.GetValueOrDefault(s.BookId), language),
             books[s.BookId].PageCount,
             Owned: viewer?.Owned.ContainsKey(s.BookId) ?? false,
             Finished: finished.Contains(s.StageNumber),
@@ -81,7 +85,7 @@ public sealed class ReadingPathAssembler(
                 stages.Count,
                 stages.Count == 0 ? 0 : finished.Count * 100 / stages.Count,
                 currentStage,
-                PathPricing.Calculate(remaining, path.DiscountPercentage, storeOptions.Value.Currency));
+                PathPricing.Calculate(remaining, path.DiscountPercentage, prices));
         }
 
         return new ReadingPathDto(summary, stages, progress);
@@ -89,7 +93,7 @@ public sealed class ReadingPathAssembler(
 
     private ReadingPathSummaryDto Summary(
         ReadingPath path, IReadOnlyDictionary<int, Book> books, IReadOnlyDictionary<int, int> counts,
-        int? mostChosenId, Language language)
+        int? mostChosenId, Language language, PriceView prices)
     {
         var stages = VisibleStages(path, books);
 
@@ -102,7 +106,7 @@ public sealed class ReadingPathAssembler(
                     BookMappings.CoverThumbnailUrl(books[s.BookId], fileStorage),
                     books[s.BookId].Title))
                 .ToList(),
-            PathPricing.Calculate(stages.Select(s => books[s.BookId]), path.DiscountPercentage, storeOptions.Value.Currency),
+            PathPricing.Calculate(stages.Select(s => books[s.BookId]), path.DiscountPercentage, prices),
             path.Title);
     }
 

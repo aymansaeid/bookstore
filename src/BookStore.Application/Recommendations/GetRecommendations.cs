@@ -1,4 +1,5 @@
-﻿using BookStore.Application.Abstractions;
+﻿using BookStore.Application.Currencies;
+using BookStore.Application.Abstractions;
 using BookStore.Application.Abstractions.Messaging;
 using BookStore.Application.Abstractions.Queries;
 using BookStore.Application.Abstractions.Repositories;
@@ -29,7 +30,8 @@ public sealed class GetRecommendationsQueryHandler(
     ICatalogSearch catalogSearch,
     IReviewQueries reviewQueries,
     IFileStorage fileStorage,
-    ILanguageContext languageContext)
+    ILanguageContext languageContext,
+    IPriceViews priceViews)
     : IQueryHandler<GetRecommendationsQuery, RecommendationsDto>
 {
     private const int PoolSize = 40;
@@ -75,7 +77,9 @@ public sealed class GetRecommendationsQueryHandler(
         if (complements.Count > 0)
             candidates.AddRange(await bookRepository.ListByIdsAsync(complements.Keys.ToList(), ct));
 
-        // 4. Score.
+        // 4. Score. The budget was typed in the currency the reader browses in;
+        // book prices are stored in the base currency.
+        var prices = await priceViews.ForRequestAsync(ct);
         var signals = new RecommendationSignals(
             owned.Keys.ToHashSet(),
             complements.ToDictionary(kv => kv.Key, kv => kv.Value),
@@ -83,14 +87,14 @@ public sealed class GetRecommendationsQueryHandler(
             interests.ToDictionary(c => c.Id, c => (c.NameIn(language), c.Slug.Value)),
             categories.Where(c => c.ParentId is not null).ToDictionary(c => c.Id, c => c.ParentId!.Value),
             customer?.ReadingLevel,
-            customer?.MonthlyBudget,
+            customer?.MonthlyBudget is { } budget ? prices.ToBase(budget) : null,
             bestsellers.Select(b => b.Id).ToList());
 
         var picks = RecommendationScorer.Rank(candidates, signals, limit);
         var ratings = await reviewQueries.GetRatingSnapshotsAsync(picks.Select(p => p.Book.Id).ToList(), ct);
 
         var items = picks.Select(p => new RecommendedBookDto(
-            p.Book.ToSummaryDto(fileStorage, ratings.GetValueOrDefault(p.Book.Id), language), p.MatchPercent, p.Reasons)).ToList();
+            p.Book.ToSummaryDto(fileStorage, prices, ratings.GetValueOrDefault(p.Book.Id), language), p.MatchPercent, p.Reasons)).ToList();
 
         // The two most frequent personal reasons become the row's pills.
         var headline = items

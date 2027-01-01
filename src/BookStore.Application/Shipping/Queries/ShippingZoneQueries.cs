@@ -1,4 +1,5 @@
-﻿using BookStore.Application.Abstractions.Messaging;
+﻿using BookStore.Application.Currencies;
+using BookStore.Application.Abstractions.Messaging;
 using BookStore.Application.Abstractions.Repositories;
 using BookStore.Application.Common;
 
@@ -33,16 +34,17 @@ public sealed class GetAdminShippingZoneByIdQueryHandler(IShippingZoneRepository
 
 public sealed record GetPublicShippingRatesQuery : IQuery<IReadOnlyList<PublicShippingRateDto>>;
 
-public sealed class GetPublicShippingRatesQueryHandler(IShippingZoneRepository repository)
+public sealed class GetPublicShippingRatesQueryHandler(IShippingZoneRepository repository, IPriceViews priceViews)
     : IQueryHandler<GetPublicShippingRatesQuery, IReadOnlyList<PublicShippingRateDto>>
 {
     public async Task<Result<IReadOnlyList<PublicShippingRateDto>>> Handle(
         GetPublicShippingRatesQuery query, CancellationToken ct)
     {
         var zones = await repository.ListAsync(includeInactive: false, ct);
+        var prices = await priceViews.ForRequestAsync(ct);
 
         var rates = zones
-            .SelectMany(z => z.ToPublicRates())
+            .SelectMany(z => z.ToPublicRates(prices))
             .OrderBy(r => r.CountryName)
             .ToList();
 

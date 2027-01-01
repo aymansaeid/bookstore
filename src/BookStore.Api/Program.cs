@@ -1,4 +1,5 @@
-﻿using BookStore.Api.Common;
+﻿using BookStore.Application.Currencies;
+using BookStore.Api.Common;
 using BookStore.Api.Extensions;
 using BookStore.Api.OpenApi;
 using BookStore.Api.Storefront;
@@ -64,6 +65,7 @@ try
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ILanguageContext, HttpLanguageContext>();
+    builder.Services.AddScoped<ICurrencyContext, HttpCurrencyContext>();
     builder.Services.AddOptions<LoyaltyOptions>()
     .Bind(builder.Configuration.GetSection(LoyaltyOptions.SectionName))
     .Validate(o => o.CurrencyPerPoint > 0, "Loyalty:CurrencyPerPoint must be positive.")
@@ -114,8 +116,8 @@ try
     app.UseBookStoreRequestLogging();
 
     // Tell browsers and caches which language a response is in, and that it
-    // depends on Accept-Language: an English page must never be served from a
-    // cached Arabic copy.
+    // depends on Accept-Language and X-Currency: an English page must never be
+    // served from a cached Arabic copy, nor dollar prices from a lira copy.
     app.Use(async (context, next) =>
     {
         if (context.Request.Path.StartsWithSegments("/api"))
@@ -124,7 +126,7 @@ try
             {
                 var language = context.RequestServices.GetRequiredService<ILanguageContext>().Current;
                 context.Response.Headers.ContentLanguage = language.Code();
-                context.Response.Headers.Append("Vary", "Accept-Language");
+                context.Response.Headers.Append("Vary", "Accept-Language, X-Currency");
                 return Task.CompletedTask;
             });
         }

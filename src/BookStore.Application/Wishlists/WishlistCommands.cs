@@ -1,4 +1,5 @@
-﻿using BookStore.Application.Abstractions;
+﻿using BookStore.Application.Currencies;
+using BookStore.Application.Abstractions;
 using BookStore.Application.Abstractions.Messaging;
 using BookStore.Application.Abstractions.Repositories;
 using BookStore.Application.Abstractions.Storage;
@@ -58,7 +59,8 @@ public sealed record GetWishlistQuery(int CustomerId) : IQuery<IReadOnlyList<Wis
 public sealed class GetWishlistQueryHandler(
     IWishlistRepository wishlistRepository,
     IBookRepository bookRepository,
-    IFileStorage fileStorage)
+    IFileStorage fileStorage,
+    IPriceViews priceViews)
     : IQueryHandler<GetWishlistQuery, IReadOnlyList<WishlistItemDto>>
 {
     public async Task<Result<IReadOnlyList<WishlistItemDto>>> Handle(GetWishlistQuery query, CancellationToken ct)
@@ -70,6 +72,7 @@ public sealed class GetWishlistQueryHandler(
         // One batched query rather than N round trips.
         var books = await bookRepository.ListByIdsAsync(items.Select(i => i.BookId).ToList(), ct);
         var booksById = books.ToDictionary(b => b.Id);
+        var prices = await priceViews.ForRequestAsync(ct);
 
         var dtos = items
             .Where(i => booksById.ContainsKey(i.BookId))
@@ -78,7 +81,7 @@ public sealed class GetWishlistQueryHandler(
                 var b = booksById[i.BookId];
                 return new WishlistItemDto(
                     b.Id, b.Slug.Value, b.Title, b.Author,
-                    b.Price.Amount, b.Price.Currency, b.AvailableToSell > 0,
+                    prices.Convert(b.Price.Amount, b.Price.Currency), prices.Currency, b.AvailableToSell > 0,
                     BookMappings.CoverUrl(b, fileStorage),             
                     BookMappings.CoverThumbnailUrl(b, fileStorage),    
                     i.AddedAtUtc);

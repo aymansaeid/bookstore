@@ -6,9 +6,11 @@ using BookStore.Application.Abstractions.Reviews.Queries;
 using BookStore.Application.Abstractions.Storage;
 using BookStore.Application.Books;
 using BookStore.Application.Common;
+using BookStore.Application.Currencies;
 using BookStore.Domain.Books;
 using BookStore.Domain.Catalog;
 using BookStore.Domain.Common;
+using BookStore.Domain.Currencies;
 using FluentValidation;
 
 namespace BookStore.Application.Catalog.Search;
@@ -25,7 +27,8 @@ public sealed record CatalogFacetsDto(
     IReadOnlyList<LevelFacetDto> Levels,
     decimal? MinPrice,
     decimal? MaxPrice,
-    int InStockCount);
+    int InStockCount,
+    string Currency);
 
 public sealed record CatalogSearchResultDto(
     PagedResult<PublicBookDto> Results,
@@ -80,7 +83,8 @@ public sealed class SearchCatalogQueryHandler(
     IMuhaqqiqRepository muhaqqiqRepository,
     IReviewQueries reviewQueries,
     IFileStorage fileStorage,
-    ILanguageContext languageContext)
+    ILanguageContext languageContext,
+    IPriceViews priceViews)
     : IQueryHandler<SearchCatalogQuery, CatalogSearchResultDto>
 {
     private const int MaxMuhaqqiqFacets = 30;
@@ -130,6 +134,12 @@ public sealed class SearchCatalogQueryHandler(
 
         var search = SearchTermBuilder.Build(query.Q, activeCategories, activeMuhaqqiqs);
 
+        // minPrice / maxPrice come in the currency the reader sees; the
+        // database holds the base currency. Exact bounds, not estimates.
+        var prices = await priceViews.ForRequestAsync(ct);
+        var minPrice = prices.MinToBase(query.MinPrice);
+        var maxPrice = prices.MaxToBase(query.MaxPrice);
+
         // Relevance only means something when there's a search word.
         var sort = query.Sort ?? (search.Terms.Count > 0 ? CatalogSort.Relevance : CatalogSort.Bestselling);
         if (sort == CatalogSort.Relevance && search.Terms.Count == 0)
@@ -138,7 +148,7 @@ public sealed class SearchCatalogQueryHandler(
         var filter = new CatalogSearchFilter(
             search.Phrase, search.Terms, categoryIds, muhaqqiqIds,
             query.Levels is { Count: > 0 } levels ? levels : null,
-            query.MinPrice, query.MaxPrice, query.MinVolumes, query.MaxVolumes,
+            minPrice, maxPrice, query.MinVolumes, query.MaxVolumes,
             query.InStockOnly, query.InstallmentsOnly, query.Badge,
             sort, query.Page, query.PageSize)
         {
@@ -149,14 +159,14 @@ public sealed class SearchCatalogQueryHandler(
 
         var ratings = await reviewQueries.GetRatingSnapshotsAsync(books.Select(b => b.Id).ToList(), ct);
         var items = books
-            .Select(b => b.ToPublicDto(fileStorage, ratings.GetValueOrDefault(b.Id), taxonomy))
+            .Select(b => b.ToPublicDto(fileStorage, prices, ratings.GetValueOrDefault(b.Id), taxonomy))
             .ToList();
 
         CatalogFacetsDto? facets = null;
         if (query.IncludeFacets)
         {
             var counts = await catalogSearch.GetFacetsAsync(filter, ct);
-            facets = BuildFacets(counts, activeCategories, activeMuhaqqiqs, language);
+            facets = BuildFacets(counts, activeCategories, activeMuhaqqiqs, language, prices);
         }
 
         return Result.Success(new CatalogSearchResultDto(
@@ -184,7 +194,7 @@ public sealed class SearchCatalogQueryHandler(
 
     private static CatalogFacetsDto BuildFacets(
         CatalogFacetCounts counts, IReadOnlyList<Category> activeCategories, IReadOnlyList<Muhaqqiq> activeMuhaqqiqs,
-        Language language)
+        Language language, PriceView prices)
     {
         var categoryFacets = activeCategories
             .Where(c => c.IsTopLevel)
@@ -218,6 +228,7 @@ public sealed class SearchCatalogQueryHandler(
             .ToList();
 
         return new CatalogFacetsDto(
-            categoryFacets, muhaqqiqFacets, levelFacets, counts.MinPrice, counts.MaxPrice, counts.InStock);
+            categoryFacets, muhaqqiqFacets, levelFacets,
+            prices.FromBase(counts.MinPrice), prices.FromBase(counts.MaxPrice), counts.InStock, prices.Currency);
     }
 }

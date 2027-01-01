@@ -9,6 +9,9 @@ using BookStore.Application.Abstractions.Reviews.Queries;
 using BookStore.Application.Abstractions.Storage;
 using BookStore.Application.Assistant;
 using BookStore.Application.Books.MachineTranslation;
+using BookStore.Application.Currencies;
+using BookStore.Domain.Currencies;
+using BookStore.Infrastructure.Currencies;
 using BookStore.Application.Payments;
 using BookStore.Infrastructure.Assistant;
 using BookStore.Infrastructure.Auth;
@@ -272,6 +275,25 @@ public static class DependencyInjection
         services.AddScoped<IBookTranslationDraftRepository, BookTranslationDraftRepository>();
         services.AddScoped<IBookTranslationDraftQueries, BookTranslationDraftQueries>();
         services.AddHostedService<BookTranslationWorker>();
+
+        // ---------- Currencies (C-1) ----------
+        services.AddOptions<CurrencyOptions>()
+            .Bind(configuration.GetSection(CurrencyOptions.SectionName))
+            .Validate(o => o.RefreshMinutes is >= 5 and <= 1440, "Currency:RefreshMinutes must be between 5 and 1440.")
+            .Validate(o => o.MaxChangePercent is > 0 and <= 50, "Currency:MaxChangePercent must be between 0 and 50.")
+            .Validate(o => o.StaleAfterDays is >= 1 and <= 30, "Currency:StaleAfterDays must be between 1 and 30.")
+            .Validate(o => Uri.TryCreate(o.TcmbUrl, UriKind.Absolute, out _), "Currency:TcmbUrl must be an absolute URL.")
+            .Validate(o => o.DefaultByLanguage.Values.All(c => CurrencyCodes.TryNormalize(c, out _)),
+                "Currency:DefaultByLanguage may only use USD or TRY.")
+            .ValidateOnStart();
+
+        services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
+        services.AddHttpClient<IExchangeRateSource, TcmbRateSource>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("KitapEfendi/1.0");
+        });
+        services.AddHostedService<ExchangeRateRefresher>();
 
         var assistantProvider = configuration.GetSection(AssistantOptions.SectionName)
             .GetValue<AiProviderKind?>(nameof(AssistantOptions.Provider)) ?? AiProviderKind.Claude;

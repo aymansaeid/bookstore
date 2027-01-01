@@ -1,4 +1,5 @@
-﻿using BookStore.Domain.Assistant;
+﻿using BookStore.Domain.Currencies;
+using BookStore.Domain.Assistant;
 using BookStore.Domain.Auth;
 using BookStore.Domain.Books;
 using BookStore.Domain.Catalog;
@@ -56,6 +57,8 @@ public sealed class BookStoreDbContext(DbContextOptions<BookStoreDbContext> opti
     public DbSet<AiConversation> AiConversations => Set<AiConversation>();
     public DbSet<AiUsageEntry> AiUsageEntries => Set<AiUsageEntry>();
     public DbSet<BookTranslationDraft> BookTranslationDrafts => Set<BookTranslationDraft>();
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
+    public DbSet<ExchangeRatePolicy> ExchangeRatePolicies => Set<ExchangeRatePolicy>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

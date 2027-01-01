@@ -1,6 +1,8 @@
-﻿using BookStore.Application.Abstractions;
+﻿using BookStore.Api.Common;
+using BookStore.Application.Abstractions;
 using BookStore.Application.Abstractions.Queries;
 using BookStore.Application.Common;
+using BookStore.Application.Currencies;
 using BookStore.Application.Legal.Queries;
 using BookStore.Application.Payments;
 using BookStore.Application.Store;
@@ -21,12 +23,15 @@ public sealed record StoreConfigDto(
     string? TermsLanguage,
     bool TermsAvailable,
     string? Announcement,
-    IReadOnlyList<string> SupportedLanguages);
+    IReadOnlyList<string> SupportedLanguages,
+    string BaseCurrency,
+    IReadOnlyList<string> SupportedCurrencies);
 
 [ApiController]
 [Route("api/store")]
 public sealed class StoreController(
-    ISender sender, IOptions<StoreOptions> storeOptions, IOptions<PaymentOptions> paymentOptions , ILanguageContext languageContext) : ControllerBase
+    ISender sender, IOptions<StoreOptions> storeOptions, IOptions<PaymentOptions> paymentOptions, ILanguageContext languageContext)
+    : ControllerBase
 {
     /// ?lang= wins when sent; otherwise Accept-Language.
     [HttpGet("config")]
@@ -36,10 +41,11 @@ public sealed class StoreController(
         var language = Languages.TryParse(lang, out var requested) ? requested : languageContext.Current;
         var terms = (await sender.Send(new GetCheckoutTermsQuery(language), ct)).Value;
         var store = storeOptions.Value;
+        var currency = (await sender.Send(new GetCurrencyInfoQuery(), ct)).Value;
 
         return Ok(new StoreConfigDto(
             store.NameIn(language),
-            store.Currency,
+            currency.Current,
             terms.Version,
             paymentOptions.Value.CheckoutSessionMinutes,
             paymentOptions.Value.Provider == PaymentProvider.Mock,
@@ -47,8 +53,17 @@ public sealed class StoreController(
             terms.Language,
             terms.Available,
             store.AnnouncementIn(language),
-            Languages.All.Codes()));
+            Languages.All.Codes(),
+            currency.BaseCurrency,
+            currency.Available.Select(c => c.Code).ToList()));
     }
+
+    /// The currency switcher: what this request shows prices in (X-Currency,
+    /// else the language's default), the choices and today's rate.
+    [HttpGet("currency")]
+    [ProducesResponseType(typeof(CurrencyInfoDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCurrency(CancellationToken ct) =>
+        (await sender.Send(new GetCurrencyInfoQuery(), ct)).ToActionResult();
 
     /// Home hero «أرقام الثقة». Cached 10 minutes.
     [HttpGet("stats")]
